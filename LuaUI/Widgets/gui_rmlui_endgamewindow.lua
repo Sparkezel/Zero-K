@@ -481,6 +481,8 @@ function widget:Initialize()
 	SetTeamNamesAndColors()
 	spec = Spring.GetSpectatingState()
 	Spring.SendCommands("endgraph 0")
+	WG.AddPlayerStatsToPanel = AddPlayerStatsToPanel
+	widgetHandler:RegisterGlobal("SetAwardList", SetAwardList)
 
 	SetupControls()
 	document:Hide()
@@ -518,6 +520,8 @@ function widget:Update(dt)
 end
 
 function widget:Shutdown()
+	widgetHandler:DeregisterGlobal("SetAwardList")
+	WG.AddPlayerStatsToPanel = nil
 	if document then
 		document:Close()
 		document = nil

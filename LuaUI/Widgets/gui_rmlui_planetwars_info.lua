@@ -23,6 +23,14 @@ local DOC_PATH = "LuaUI/Widgets/rmlui/planetwars_info.rml"
 
 local rmlContext, document, dm
 
+-- Data models are dirty-driven: re-evaluate bindings after mutating fields.
+local function MarkDirty(...)
+	if not dm then return end
+	for i = 1, select('#', ...) do
+		dm:__SetDirty((select(i, ...)))
+	end
+end
+
 local imageDir = "LuaUI/Configs/Factions/"
 
 local STRUCTURE_HEIGHT = 16
@@ -86,12 +94,15 @@ model = {
 	instructions_text = '',
 	toggle_teleport = function()
 		model.teleport_visible = not model.teleport_visible
+		MarkDirty("teleport_visible")
 	end,
 	toggle_instructions = function()
 		model.instructions_visible = not model.instructions_visible
+		MarkDirty("instructions_visible")
 	end,
 	close_instructions = function()
 		model.instructions_visible = false
+		MarkDirty("instructions_visible")
 	end,
 }
 
@@ -226,6 +237,7 @@ local function CheckEvacuationState(forceUpdate)
 	end
 	model.teleport_label = model.evac_state_text
 	model.teleport_label_color = 'rgba(128,128,128,255)'
+	MarkDirty("teleport_image_visible", "evac_state_text", "teleport_label", "teleport_label_color", "progress_visible")
 	return false
 end
 
@@ -235,6 +247,7 @@ local function UpdateBar()
 	local numChargesNew = math.floor(current/needed)
 
 	model.progress_pct = math.floor(current/needed * 100 + 0.5) .. "%"
+	MarkDirty("progress_pct", "teleport_label", "teleport_label_color")
 
 	if numChargesNew ~= numCharges then
 		if (numChargesNew > 0) then
@@ -284,6 +297,7 @@ local function CreateFactionDisplay()
 	local defender = modoptions.defendingfaction
 
 	model.planet_text = WG.Translate("interface", "planet", {planet = planet})
+	MarkDirty("planet_text", "attacker_visible", "attacker_icon", "attacker_icon_visible", "attacker_name", "attacker_color", "defender_visible", "defender_icon", "defender_icon_visible", "defender_name", "defender_color")
 
 	if not attacker then
 		model.attacker_visible = true
@@ -375,6 +389,7 @@ end
 local function CreateGoalWindow()
 	model.instructions_title = strings.pw_battle_instructions
 	model.instructions_text = GetInstructions()
+	MarkDirty("instructions_title", "instructions_text")
 end
 
 --------------------------------------------------------------------------------
@@ -383,6 +398,7 @@ function widget:GameFrame(n)
 	if n%120 == 1 and (not IsSpec()) then
 		if model.faction_visible and (not DEBUG_MODE) then
 			model.faction_visible = false
+			MarkDirty("faction_visible")
 		end
 	end
 	if n%10 == 3 then
