@@ -342,8 +342,10 @@ local function make_env(cfg)
         GetUnitRulesParam = function(unitID, k) return (cfg.unitrules or {})[k] end,
         GetUnitHealth = function(unitID)
             local hp = cfg.unit_health or 100
-            return hp, hp, hp, hp, 1
+            return hp, hp, hp, hp, cfg.build_progress or 1
         end,
+        GetUnitIsBuilding = function(unitID) return cfg.building_id end,
+        GetFullBuildQueue = function(unitID, count) return cfg.build_queue or {} end,
         GetUnitDefID = function(unitID) return unitID end,
         GetUnitPosition = function(unitID) return 100, 200, 300 end,
         GetUnitLastAttacker = function(unitID) return cfg.last_attacker or 1 end,
@@ -361,6 +363,14 @@ local function make_env(cfg)
         GetUnitIsDead = function(unitID) return cfg.unit_dead or false end,
         GetUnitIsStunned = function(unitID) return cfg.unit_stunned or false, false, false end,
         GetUnitResources = function(unitID) return 0, 0, 0, 0 end,
+        GiveOrderToUnit = function(unitID, cmdID, params, options)
+            state.orders = state.orders or {}
+            state.orders[#state.orders + 1] = {unitID = unitID, cmdID = cmdID, params = params, options = options}
+            return true
+        end,
+        SelectUnit = function(unitID) state.selected_units = state.selected_units or {}; state.selected_units[#state.selected_units + 1] = unitID end,
+        TraceScreenRay = function(x, y, withCoords) return cfg.ray_type or 'ground', cfg.ray_param or {100, 50, 100} end,
+        DrawUnitCommands = noop,
         GetReplayLength = function() return cfg.replay_length or 0 end,
         GetTeamStatsHistory = function(teamID, from, to)
             local out = {}
@@ -383,7 +393,7 @@ local function make_env(cfg)
         ValidUnitID = function(unitID) return true end,
         GetActiveCommand = function() return 0 end,
         GetSelectedUnits = function() return {} end,
-        GetTeamUnits = function(teamID) return {} end,
+        GetTeamUnits = function(teamID) return (cfg.team_units or {})[teamID] or {} end,
         ScaledGetMouseState = function() return 960, 540 end,
         GiveOrder = function(cmdID, params, options)
             state.orders = state.orders or {}
@@ -410,7 +420,8 @@ local function make_env(cfg)
             GetHumanName = function(def) return (def and def.humanName) or 'UnknownUnit' end,
             GetUnitCost = function(unitID, unitDefID) return cfg.unit_cost or 100 end,
             GetEngineVersion = function() return 'mock' end,
-            CMD = {FIELD_FAC_SELECT = 38693, FIELD_FAC_UNIT_TYPE = 38694},
+            CMD = {FIELD_FAC_SELECT = 38693, FIELD_FAC_UNIT_TYPE = 38694, RAW_MOVE = 31100, GUARD = 21,
+            OPT_ALT = 4, OPT_CTRL = 8, OPT_META = 16, OPT_SHIFT = 32, OPT_RIGHT = 64},
             GetDescription = function() return 'mock description' end,
             getMovetype = function() return 2 end,
             TableEcho = noop,
@@ -498,6 +509,7 @@ local function make_env(cfg)
         UpdateCallIn = noop,
         RemoveCallIn = noop,
         RemoveWidgetCallIn = function(_, name) state.removed_callins = state.removed_callins or {}; state.removed_callins[name] = true end,
+        InTweakMode = function() return cfg.in_tweak or false end,
         customCommands = {},
         orderList = {},
         knownWidgets = {},
@@ -506,7 +518,8 @@ local function make_env(cfg)
         widgets = {},
     }
 
-    local env = {
+    local env
+    env = {
         widget = {},
         widgetHandler = widget_handler,
         Spring = spring,
@@ -524,7 +537,8 @@ local function make_env(cfg)
         Script = { GetName = function() return "LuaUI" end, IsEngineMinVersion = function() return false end },
         LUAUI_DIRNAME = "LuaUI/",
         Game = { gameSpeed = 30, modDesc = "", version = "mock", gameName = "Zero-K", gameVersion = "1.0", gameID = "mockid", mapName = "SmallDivide" },
-        CMD = { SET_FERRY = 31459, RETREAT_ZONE = 31460, ATTACK = 21 },
+        CMD = { SET_FERRY = 31459, RETREAT_ZONE = 31460, ATTACK = 21, GUARD = 21,
+            OPT_ALT = 4, OPT_CTRL = 8, OPT_META = 16, OPT_SHIFT = 32, OPT_RIGHT = 64 },
         CMDTYPE = { ICON_MAP = 10 },
         LOG = { ERROR = 2, WARNING = 1, INFO = 0 },
         UnitDefNames = cfg.unitdefs or {},
@@ -535,6 +549,7 @@ local function make_env(cfg)
         unpack = table.unpack,
         print = print,
         ipairs = ipairs,
+        next = next,
         pairs = pairs,
         select = select,
         tostring = tostring,
@@ -820,6 +835,18 @@ SCENARIO_CONFIG = {
     },
     'gui_rmlui_mission_objectives': {'file_exists': {'mission.lua': True}},
     'gui_rmlui_replay_controls': {'replay': True, 'replay_length': 300, 'gameframe': 0},
+    'gui_rmlui_facbar': {
+        'teamlist': [0],
+        'team_units': {0: [300]},
+        'UnitDefs': {
+            300: {'id': 300, 'name': 'factorytank', 'humanName': 'Tank Plant', 'metalCost': 750,
+                  'isFactory': True, 'buildOptions': [301, 302], 'customParams': {}, 'tooltip': 'Produces tanks'},
+            301: {'id': 301, 'name': 'cortexmex', 'humanName': 'Metal Extractor', 'metalCost': 60, 'customParams': {}, 'tooltip': 'Extracts metal'},
+            302: {'id': 302, 'name': 'cortexsolar', 'humanName': 'Solar Collector', 'metalCost': 75, 'customParams': {}, 'tooltip': 'Makes energy'},
+        },
+        'build_queue': [{301: 2}, {302: 1}],
+        'build_progress': 0.5,
+    },
     'gui_rmlui_music_player': {
         'subdirs': ['sounds/music/d700/peace/'],
         'dirlist': ['sounds/music/d700/peace/song1.ogg'],
@@ -1412,6 +1439,41 @@ SCENARIOS = {
         widget:Shutdown()
         assert(__state.removed_models['zk_field_factory'], 'model not removed')
         assert(__state.docs['LuaUI/Widgets/rmlui/field_factory.rml'].closed, 'doc not closed')
+    """,
+    'gui_rmlui_facbar': """
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/facbar.rml'].shown, 'facbar not shown')
+        local m = __state.models['zk_facbar']
+        assert(#m.facs == 1, 'expected 1 factory, got ' .. tostring(#m.facs))
+        local fac = m.facs[1]
+        assert(fac.icon == '#300', 'fac icon wrong: ' .. tostring(fac.icon))
+        assert(fac.show_q == true, 'queue row should show when unselected')
+        assert(#fac.buttons == 2, 'expected 2 build options')
+        assert(fac.buttons[1].cost == '60 m', 'cost text wrong: ' .. tostring(fac.buttons[1].cost))
+        assert(fac.buttons[1].count == '2', 'queue count wrong: ' .. tostring(fac.buttons[1].count))
+        assert(fac.buttons[1].queued == true, 'queued state wrong')
+        assert(#fac.qbuttons == 2, 'expected 2 queue buttons')
+
+        widget:SelectionChanged({300})
+        assert(m.facs[1].show_bo == true, 'selection should show build options')
+
+        m.click_build(1, 1)
+        local order = __state.orders and __state.orders[#__state.orders]
+        assert(order and order.unitID == 300 and order.cmdID == -301, 'build order not sent: ' .. tostring(order and order.cmdID))
+
+        m.click_fac(1)
+        assert(__state.selected_units and __state.selected_units[1] == 300, 'fac not selected')
+
+        m.click_waypoint(1)
+        widget:MouseRelease(400, 400, 3)
+        local order = __state.orders and __state.orders[#__state.orders]
+        assert(order and order.cmdID == 31100, 'waypoint move order not sent: ' .. tostring(order and order.cmdID))
+
+        widget:UnitDestroyed(300, 300, 0)
+        assert(#m.facs == 0, 'factory not removed')
+
+        widget:Shutdown()
+        assert(__state.removed_models['zk_facbar'], 'model not removed')
     """,
     'gui_rmlui_music_player': """
         widget:Initialize()
