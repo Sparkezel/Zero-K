@@ -164,7 +164,11 @@ local function ApplyOptionChange(option, newValue)
 		newValue = (newValue == true)
 	end
 	if option.springsetting ~= nil then
-		Spring.SetConfigInt(option.springsetting, BoolToInt(newValue))
+		if otype == 'bool' then
+			Spring.SetConfigInt(option.springsetting, BoolToInt(newValue))
+		else
+			Spring.SetConfigInt(option.springsetting, newValue)
+		end
 	end
 	if not option.noSave then
 		settings.config[GetFullKey(curPath, option)] = newValue
