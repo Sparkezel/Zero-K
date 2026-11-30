@@ -61,7 +61,8 @@
 	</style>
 </head>
 <body>
-	<div class="zk-window" id="key-panel" data-model="zk_display_keys">
+	<div data-model="zk_display_keys">
+	<div class="zk-window" id="key-panel">
 		<div id="key-text">{{key_text}}</div>
 	</div>
 	<div class="zk-window" id="mouse-panel">
@@ -72,6 +73,7 @@
 		<div class="mouse-sub mouse-right" data-class-highlight="rmb">
 			<div class="mouse-label">{{rmb_text}}</div>
 		</div>
+	</div>
 	</div>
 </body>
 </rml>

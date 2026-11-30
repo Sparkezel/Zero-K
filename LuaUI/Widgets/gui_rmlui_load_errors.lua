@@ -10,7 +10,9 @@ function widget:GetInfo()
 	}
 end
 
-local rmlContext, document
+local rmlContext, document, dm
+
+local MODEL_NAME = "zk_load_errors"
 
 local model = {
 	exit = function()
@@ -33,6 +35,12 @@ function widget:Initialize()
 		return
 	end
 	rmlContext = RmlUi.GetContext("shared")
+	dm = rmlContext:OpenDataModel(MODEL_NAME, model)
+	if not dm then
+		Spring.Log(widget:GetInfo().name, LOG.ERROR, "failed to open data model")
+		widgetHandler:RemoveWidget(self)
+		return
+	end
 	document = rmlContext:LoadDocument("LuaUI/Widgets/rmlui/load_errors.rml", widget)
 	if not document then
 		Spring.Log(widget:GetInfo().name, LOG.ERROR, "failed to load document")
@@ -46,5 +54,9 @@ function widget:Shutdown()
 	if document then
 		document:Close()
 		document = nil
+	end
+	if rmlContext and dm then
+		rmlContext:RemoveDataModel(MODEL_NAME)
+		dm = nil
 	end
 end
