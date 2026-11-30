@@ -29,6 +29,16 @@ local DOC_PATH = "LuaUI/Widgets/rmlui/endgame_window.rml"
 
 local rmlContext, document, dm
 
+-- Data models are dirty-driven: re-evaluate a binding after mutating its field.
+local function MarkDirty(...)
+	if not dm then
+		return
+	end
+	for i = 1, select('#', ...) do
+		dm:__SetDirty((select(i, ...)))
+	end
+end
+
 --------------------------------------------------------------------------------
 --------------------------------------------------------------------------------
 -- Constants and parameters
@@ -89,12 +99,14 @@ model = {
 		model.awards_visible = (tab == 'awards')
 		model.stats_visible = (tab == 'stats')
 		model.apm_visible = (tab == 'apm')
+		MarkDirty("tab", "tab_is_awards", "tab_is_stats", "tab_is_apm", "awards_visible", "stats_visible", "apm_visible")
 	end,
 	select_stat = function(key)
 		model.selected_stat = key
 		for i = 1, #model.stat_options do
 			model.stat_options[i].selected = (model.stat_options[i].key == key)
 		end
+		MarkDirty("selected_stat", "stat_options")
 		UpdateChart()
 	end,
 	exit = function()
@@ -185,6 +197,7 @@ local function SetAwardList(awardList)
 			}
 		end
 	end
+	MarkDirty("awards")
 end
 
 --------------------------------------------------------------------------------
@@ -209,6 +222,7 @@ local function SetAPMStats(teamID, stats)
 		kpm = stats.KPM,
 		apm = stats.APM,
 	}
+	MarkDirty("apm")
 end
 
 function AddPlayerStatsToPanel(stats)
@@ -331,6 +345,7 @@ UpdateChart = function()
 		points[i] = entry
 	end
 	model.chart_points = points
+	MarkDirty("chart_points")
 end
 
 --------------------------------------------------------------------------------
@@ -377,6 +392,7 @@ local function SetupControls()
 	model.caption_color = endgame_fontcolor and
 		string.format("rgba(%d,%d,%d,255)", floor(endgame_fontcolor[1]*255), floor(endgame_fontcolor[2]*255), floor(endgame_fontcolor[3]*255))
 		or 'rgba(255,255,255,255)'
+	MarkDirty("caption_text", "caption_color")
 end
 
 local function SetEndgameCaption(winners)
@@ -488,6 +504,7 @@ function widget:Update(dt)
 	model.caption_color = endgame_fontcolor and
 		string.format("rgba(%d,%d,%d,255)", floor(endgame_fontcolor[1]*255), floor(endgame_fontcolor[2]*255), floor(endgame_fontcolor[3]*255))
 		or 'rgba(255,255,255,255)'
+	MarkDirty("caption_text", "caption_color")
 
 	if WG.awardList then
 		SetAwardList(WG.awardList)

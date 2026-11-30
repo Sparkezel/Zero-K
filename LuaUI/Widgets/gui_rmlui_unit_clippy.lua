@@ -169,7 +169,6 @@ local function GetTipDimensions(unitID, str, height)
 	local ux, uy, uz = Spring.GetUnitPosition(unitID)
 	uy = uy + height
 	local x, y, z = Spring.WorldToScreenCoords(ux, uy, uz)
-	y = select(2, Spring.GetViewGeometry()) - y
 
 	return textWidth, textHeight, x, y
 end
