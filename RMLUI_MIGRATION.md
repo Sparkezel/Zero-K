@@ -91,7 +91,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | init_startup_info_selector.lua | 603 | pending (framework wave) | |
 | localWidgets.lua | 126 | n/a (chili loader shim, delete with chili) | |
 | api_chili.lua | 447 | pending (framework wave; deleted at switchover) | |
-| api_chili_docking.lua | 544 | pending (needs RmlUi window drag + position persistence design) | |
+| api_chili_docking.lua | 544 | ported | api_rmlui_docking.lua (WG.RmlUiDocking: drag state machine, chili snap math, config persistence, minimize state) + gui_rmlui_docking_demo.lua demo port | |
 | api_chili_draw_gl4.lua | 546 | pending (framework wave; superseded by RmlGui renderer) | |
 | api_chili_widgetselector.lua | 437 | pending (epicmenu-coupled; port with epicmenu wave) | |
 | gui_api_draw_after_chili.lua | 39 | n/a (chili draw-order shim; RmlUi renders via the engine RmlGui pass) | |
