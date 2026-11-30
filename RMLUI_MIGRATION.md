@@ -22,8 +22,8 @@ Statuses: `ported` (RmlUi version exists), `pending`, `n/a` (no port needed).
 | gui_pauseScreen.lua | 425 | pending | |
 | gui_replay_controls.lua | 431 | pending | |
 | gui_chili_chicken.lua | 558 | pending | |
-| gui_chili_global_commands.lua | 555 | pending | |
-| gui_chili_chatbubbles.lua | 649 | pending | |
+| gui_chili_global_commands.lua | 555 | pending (framework wave; WG.GlobalCommandBar API + skin/docking coupling) | |
+| gui_chili_chatbubbles.lua | 649 | ported | gui_rmlui_chatbubbles.lua + rmlui/chatbubbles.rml |
 | gui_chili_endgraph.lua | 771 | pending | |
 | gui_chili_facbar.lua | 741 | pending | |
 | gui_chili_crudeplayerlist.lua | 750 | pending | |
