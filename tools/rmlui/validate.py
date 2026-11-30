@@ -359,10 +359,17 @@ local function make_env(cfg)
         WorldToScreenCoords = function(x, y, z) return 500, 500, 0 end,
         GetUnitHeight = function(unitID) return cfg.unit_height or 30 end,
         GetUnitIsDead = function(unitID) return cfg.unit_dead or false end,
+        GetUnitIsStunned = function(unitID) return cfg.unit_stunned or false, false, false end,
         ValidUnitID = function(unitID) return true end,
         GetActiveCommand = function() return 0 end,
         GetSelectedUnits = function() return {} end,
         GetTeamUnits = function(teamID) return {} end,
+        ScaledGetMouseState = function() return 960, 540 end,
+        GiveOrder = function(cmdID, params, options)
+            state.orders = state.orders or {}
+            state.orders[#state.orders + 1] = {cmdID = cmdID, params = params}
+            return true
+        end,
         GetPlayerInfo = function(pid, _)
             return "Player" .. tostring(pid), true, false, pid, 0, 0, 0, "XX", 0, {}
         end,
@@ -383,6 +390,7 @@ local function make_env(cfg)
             GetHumanName = function(def) return (def and def.humanName) or 'UnknownUnit' end,
             GetUnitCost = function(unitID, unitDefID) return cfg.unit_cost or 100 end,
             GetEngineVersion = function() return 'mock' end,
+            CMD = {FIELD_FAC_SELECT = 38693, FIELD_FAC_UNIT_TYPE = 38694},
             GetDescription = function() return 'mock description' end,
             getMovetype = function() return 2 end,
             TableEcho = noop,
@@ -434,6 +442,9 @@ local function make_env(cfg)
         GetWidgetOption = function() return nil end,
         SetWidgetOption = noop,
         SetMinimapVisibility = noop,
+        GetSquareBuildTexture = function(ud) return 'unitpics/' .. (ud.name or 'x') .. '.png' end,
+        GetBuildIconFrame = function(ud) return '' end,
+        MinimapPosition = nil,
         GlobalCommandBar = nil,
         alliedCursorsPos = nil,
         Avatar = nil,
@@ -550,7 +561,7 @@ local function make_env(cfg)
     end
     env.include = env.VFS.Include
     if cfg.widget_difficulties then env.widget.difficulties = cfg.widget_difficulties end
-    env.UnitDefNames = cfg.unitdefs or setmetatable({}, {
+    env.UnitDefNames = setmetatable(cfg.unitdefs or {}, {
         __index = function(_, k) return {id = 1, humanName = k} end,
     })
     for k, v in pairs(cfg.globals or {}) do env[k] = v end
@@ -772,6 +783,14 @@ SCENARIO_CONFIG = {
         'file_exists': {'LuaUI/Configs/Factions/armada.png': True, 'LuaUI/Configs/Factions/gorg.png': True},
         'unitdefs': {'staticmex': {'id': 1, 'humanName': 'Metal Extractor'}, 'turretheavy': {'id': 2, 'humanName': 'Heavy Turret'}},
         'teamlist': [0],
+    },
+    'gui_rmlui_field_factory': {
+        'unitdefs': {'factorytank': {'id': 300, 'humanName': 'Tank Plant'}},
+        'UnitDefs': {
+            300: {'id': 300, 'name': 'factorytank', 'humanName': 'Tank Plant', 'metalCost': 750, 'buildOptions': [301, 302], 'customParams': {}},
+            301: {'id': 301, 'name': 'cortexmex', 'humanName': 'Metal Extractor', 'metalCost': 60, 'customParams': {}},
+            302: {'id': 302, 'name': 'cortexsolar', 'humanName': 'Solar Collector', 'metalCost': 75, 'customParams': {}},
+        },
     },
 }
 
@@ -1318,6 +1337,34 @@ SCENARIOS = {
         widget:Shutdown()
         assert(__state.removed_models['zk_planetwars'], 'model not removed')
         assert(__state.docs['LuaUI/Widgets/rmlui/planetwars_info.rml'].closed, 'doc not closed')
+    """,
+    'gui_rmlui_field_factory': """
+        widget:Initialize()
+        assert(not __state.docs['LuaUI/Widgets/rmlui/field_factory.rml'].shown, 'window should start hidden')
+
+        widget:CommandNotify(38693, {300}, {})
+        local m = __state.models['zk_field_factory']
+        assert(m.visible == true, 'options window not shown')
+        assert(#m.buttons == 3, 'expected 2 build options + cancel, got ' .. tostring(#m.buttons))
+        assert(m.buttons[1].uid == 301, 'first button should be build option')
+        assert(m.buttons[3].is_cancel == true, 'last button should be cancel')
+        assert(tostring(m.buttons[1].x):find('%%'), 'button should be percentage-positioned')
+
+        m.click_button(1)
+        local order = __state.orders and __state.orders[#__state.orders]
+        assert(order and order.cmdID == 38694 and order.params[1] == 301, 'build order not sent')
+        assert(m.visible == false, 'window should close after selection')
+
+        widget:CommandNotify(38693, {300}, {})
+        assert(m.visible == true, 'window should reopen')
+        widget:MousePress(5, 5, 1)
+        assert(m.visible == false, 'click outside should close window')
+        local order = __state.orders and __state.orders[#__state.orders]
+        assert(order and order.params[1] == -1, 'cancel order not sent')
+
+        widget:Shutdown()
+        assert(__state.removed_models['zk_field_factory'], 'model not removed')
+        assert(__state.docs['LuaUI/Widgets/rmlui/field_factory.rml'].closed, 'doc not closed')
     """,
 }
 

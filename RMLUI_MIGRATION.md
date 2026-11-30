@@ -27,19 +27,19 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_customModoptions_info.lua | 195 | ported | gui_rmlui_modoptions_info.lua + rmlui/modoptions_info.rml |
 | gui_roi_tracker.lua | 199 | ported | gui_rmlui_roi_tracker.lua + rmlui/roi_tracker.rml |
 | gui_chili_display_keys.lua | 421 | ported | gui_rmlui_display_keys.lua + rmlui/display_keys.rml |
-| gui_pauseScreen.lua | 425 | pending | |
+| gui_pauseScreen.lua | 425 | n/a | no chili usage (raw GL draw) |
 | gui_replay_controls.lua | 431 | pending | |
 | gui_chili_chicken.lua | 558 | ported | gui_rmlui_chicken.lua + rmlui/chicken.rml (rules polling, anger/aggression colors, wave messages as data-bound overlay; gl wave-text animation replaced by document overlay) | |
 | gui_chili_global_commands.lua | 555 | ported | gui_rmlui_global_commands.lua + rmlui/global_commands.rml (WG.GlobalCommandBar.AddCommand kept; team-color combobox approximated as a cycle button; epicmenu meta-click kept via data-click meta dispatch) | |
 | gui_chili_chatbubbles.lua | 649 | ported | gui_rmlui_chatbubbles.lua + rmlui/chatbubbles.rml |
-| gui_chili_endgraph.lua | 771 | pending | |
+| gui_chili_endgraph.lua | 771 | deferred | stats-graph line rendering uses chili DrawControl/gl.BeginEnd; the EndGame Window port (gui_rmlui_endgamewindow) renders the selected stat as a grouped bar chart instead. Full line-graph port blocked on a canvas/polyline equivalent in Recoil's RmlUi bindings — revisit after in-game verification |
 | gui_chili_facbar.lua | 741 | pending | |
 | gui_chili_crudeplayerlist.lua | 750 | pending | |
 | gui_chili_crudeplayerlist_old.lua | 992 | n/a (legacy copy, delete with chili) | |
 | gui_chili_resource_bars.lua | 786 | pending | |
 | gui_chili_gesture_menu.lua | 814 | pending | |
 | gui_chili_cheats.lua | 973 | pending | |
-| gui_chili_endgamewindow.lua | 683 | pending (needs gui_chili_endgraph stats contract ported first: WG.MakeStatsPanel/WG.AddPlayerStatsToPanel pass chili panels between widgets) | |
+| gui_chili_endgamewindow.lua | 683 | ported | `gui_rmlui_endgamewindow.lua` + `rmlui/endgame_window.rml` — Awards/Statistics/APM tabs, award rows, APM rows, grouped bar chart for stats, exit-to-lobby; `WG.awardList` read and endgame caption/timer logic kept |
 | gui_savegame.lua | 603 | ported | `gui_rmlui_savegame.lua` + `rmlui/savegame.rml` — save/load window as one document with mode flag; `WG.SaveGame.CreateSaveWindow/CreateLoadWindow` contract, autosave GameFrame timer, `MatchmakerAutosaveRequired` handler and load/save/delete confirmations preserved; delete/overwrite confirm uses a built-in confirm overlay (WG.crude.MakeExitConfirmWindow is still stubbed in the epicmenu port); original's accidental-global `path` fixed |
 | gui_planetwars_info.lua | 630 | ported | `gui_rmlui_planetwars_info.lua` + `rmlui/planetwars_info.rml` — faction display, evac/teleport meter (progress, structure list with destroyed/evacuated/teleport-flash markers) and battle-instructions windows as one three-panel document; chili color-escape text replaced with data-bound rgba colors; GlobalCommandBar toggles kept; instructions color codes stripped for plain text |
 | gui_attrition_counter.lua | 648 | ported | `gui_rmlui_attrition_counter.lua` + `rmlui/attrition_counter.rml` — kill/loss tracking logic ported verbatim; manual chili x-position layout replaced by flex rows; tooltips as native `title` attributes; GlobalCommandBar toggle kept |
@@ -60,11 +60,11 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_chili_selections_and_cursortip.lua | 3172 | pending | |
 | gui_epicmenu.lua | 3584 | partial | gui_rmlui_epicmenu.lua + rmlui/epicmenu.rml (shell + options registry + WG.crude service API + bool/number/list/button editing; deferred: keybind capture UI, search, flags, help, widget list, main-panel button grid, exit-confirm window, i18n, skins) | |
 | gui_contextmenu.lua | 2329 | pending | |
-| cmd_field_factory.lua | 309 | pending | |
-| cmd_mex_placement.lua | 1421 | pending | |
-| unit_global_build_command.lua | 2495 | pending | |
-| gui_lasso_terraform.lua | 2194 | pending | |
-| unit_dynamic_avoidance_ex.lua | 2168 | pending (verify chili depth) | |
+| cmd_field_factory.lua | 309 | ported | `gui_rmlui_field_factory.lua` + `rmlui/field_factory.rml` — mouse-anchored blueprint-copy selector; grid layout via percentage-positioned data-bound buttons with build icons/costs/cancel; stunned-factory warning kept; outside-click close via window-rect check (no chili Screen0.IsAbove) |
+| cmd_mex_placement.lua | 1421 | n/a | no chili usage (command/map drawing only) |
+| unit_global_build_command.lua | 2495 | n/a | no chili usage (command/map drawing only) |
+| gui_lasso_terraform.lua | 2194 | n/a | only reads WG.Chili.Screen0 for hit-testing; works unchanged under RmlUi |
+| unit_dynamic_avoidance_ex.lua | 2168 | n/a | single chili comment/hit-test reference only |
 | mission_objectives.lua | 470 | pending | |
 | mission_messagebox_ZK.lua | 684 | pending | |
 | mission_galaxy_battle_handler.lua | 1070 | pending | |
@@ -75,18 +75,18 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_hud_presets.lua | 1598 | pending | |
 | snd_music2.lua | 710 | pending | |
 | camera_replaycam.lua | 1717 | pending | |
-| gui_highlight_unit_gl4.lua | 264 | pending (verify chili depth) | |
-| map_edge_barrier.lua | 257 | pending (verify chili depth) | |
-| map_edge_extension.lua | 612 | pending (verify chili depth) | |
+| gui_highlight_unit_gl4.lua | 264 | n/a | only reads WG.Chili.Screen0 for hit-testing; works unchanged under RmlUi (Screen0 read is guarded) |
+| map_edge_barrier.lua | 257 | n/a | no chili usage (raw GL draw) |
+| map_edge_extension.lua | 612 | n/a | no chili usage (raw GL draw) |
 | map_draw_blocker.lua | 414 | pending | |
-| map_external_grid.lua | 371 | pending (verify chili depth) | |
-| gui_unit_target_command_helper.lua | 261 | pending (verify chili depth) | |
-| gui_selection_modkeys.lua | 343 | pending (verify chili depth) | |
-| api_preselection.lua | 262 | pending (verify chili depth) | |
-| unit_decloak_range.lua | 155 | pending (verify chili depth) | |
-| api_lag_monitor.lua | 160 | pending (verify chili depth) | |
+| map_external_grid.lua | 371 | n/a | no chili usage (raw GL draw) |
+| gui_unit_target_command_helper.lua | 261 | n/a | only reads WG.Chili.Screen0 for hit-testing; works unchanged under RmlUi |
+| gui_selection_modkeys.lua | 343 | n/a | only reads WG.Chili.Screen0.activeControl; works unchanged under RmlUi |
+| api_preselection.lua | 262 | n/a | only reads WG.Chili.Screen0.activeControl/hoveredControl; works unchanged under RmlUi |
+| unit_decloak_range.lua | 155 | n/a | no chili usage (raw GL draw) |
+| api_lag_monitor.lua | 160 | n/a | no chili usage (comment only) |
 | gui_chili_highlight.lua | 232 | ported | gui_rmlui_highlight.lua (WG.RmlUiHighlight; element-geometry bindings need in-game check) | |
-| gui_custom_markers.lua | 577 | pending | |
+| gui_custom_markers.lua | 577 | n/a | no chili usage (map drawing only) |
 | init_load_errors.lua | 56 | ported | gui_rmlui_load_errors.lua + rmlui/load_errors.rml |
 | init_startup_info_selector.lua | 603 | pending (framework wave) | |
 | localWidgets.lua | 126 | n/a (chili loader shim, delete with chili) | |
