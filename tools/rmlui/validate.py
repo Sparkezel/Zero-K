@@ -345,6 +345,12 @@ local function make_env(cfg)
             return 1, "MockAI", 0, "MOCK", "1", {}
         end,
         GetMapDrawMode = function() return cfg.mapdrawmode or 'normal' end,
+        GetLocalTeamID = function() return cfg.local_team_id or 0 end,
+        GetTeamResources = function(teamID, kind)
+            local res = (cfg.teamresources or {})[kind] or {}
+            return res.curr or 0, res.stor or 0, res.pull or 0, res.inco or 0, res.expe or 0, res.shar or 0, res.sent or 0, res.reci or 0
+        end,
+        SetSoundStreamVolume = noop,
         GetGameSeconds = function() return cfg.game_seconds or 0 end,
         SetSoundStreamVolume = noop,
         Utilities = {
@@ -454,6 +460,12 @@ local function make_env(cfg)
         type = type,
         setmetatable = setmetatable,
         getmetatable = getmetatable,
+        loadfile = loadfile,
+        io = io,
+        table = setmetatable({}, { __index = table }),
+        os = os,
+        setfenv = function(f) return f end,
+        getfenv = function() return env end,
         pcall = pcall,
         error = error,
         assert = assert,
@@ -464,9 +476,34 @@ local function make_env(cfg)
         local m = 10 ^ (d or 0)
         return math.floor(v * m + 0.5) / m
     end
+    env.table.save = function() end
     env._G = env
     env.GetInfo = function() return env.widget:GetInfo() end
+    env.VFS.Include = function(path, _, _)
+        if (cfg.includes or {})[path] then return cfg.includes[path] end
+        local candidates = {path, 'LuaUI/' .. path, 'LuaRules/' .. path}
+        for _, cpath in ipairs(candidates) do
+            local fp = io.open(cpath, 'r')
+            if fp then
+                local content = fp:read('*a')
+                fp:close()
+                local chunk = load(content, cpath, 't', env)
+                if chunk then
+                    local ok, res = pcall(chunk)
+                    if ok then
+                        return res or env
+                    end
+                end
+                return callable_empty
+            end
+        end
+        return callable_empty
+    end
+    env.include = env.VFS.Include
     if cfg.widget_difficulties then env.widget.difficulties = cfg.widget_difficulties end
+    env.UnitDefNames = cfg.unitdefs or setmetatable({}, {
+        __index = function(_, k) return {id = 1, humanName = k} end,
+    })
     for k, v in pairs(cfg.globals or {}) do env[k] = v end
     return env, state
 end
@@ -521,6 +558,24 @@ SCENARIO_CONFIG = {
         ]},
     },
     'gui_rmlui_roi_tracker': {'teamlist': [0, 1], 'teamrules': {'OD_RoI_metalDue': 5, 'OD_base_metalDue': 3, 'OD_metalBase': 2.5, 'OD_metalOverdrive': 1.5}},
+    'gui_rmlui_economy_panel2': {
+        'rules': {
+            'OD_allies': 1, 'OD_team_metalBase': 10, 'OD_team_metalOverdrive': 5,
+            'OD_team_metalMisc': 1, 'OD_team_energyIncome': 30, 'OD_team_energyMisc': 2,
+            'OD_team_energyOverdrive': 20, 'OD_team_energyWaste': 0,
+            'OD_metalBase': 10, 'OD_metalOverdrive': 5, 'OD_metalMisc': 1, 'OD_metalSkim': 0,
+            'OD_energyIncome': 30, 'OD_energyMisc': 2, 'OD_energyOverdrive': 20, 'OD_energyChange': 0,
+            'stats_history_metal_reclaim_current': 2, 'stats_history_unit_value_current': 100,
+            'stats_history_nano_partial_current': 50, 'stats_history_nano_total_current': 200,
+            'WindStrength': 0.5,
+        },
+        'teamrules': {'extraMetalPull': 0, 'extraEnergyPull': 0},
+        'teamlist': [0],
+        'teamresources': {
+            'metal': {'curr': 5000, 'stor': 20000, 'pull': 8, 'inco': 15, 'expe': 7, 'shar': 0, 'sent': 0, 'reci': 1},
+            'energy': {'curr': 3000, 'stor': 20000, 'pull': 25, 'inco': 40, 'expe': 20, 'shar': 0, 'sent': 0, 'reci': 2},
+        },
+    },
     'gui_rmlui_chicken': {
         'rules': {'difficulty': 3, 'queenTime': 1800, 'humanAggro': 0.5, 'lagging': 0,
                   'techAccel': 90, 'malus': 1, 'roostCount': 4, 'roostKills': 2,
@@ -687,6 +742,34 @@ SCENARIOS = {
         assert(#m.buttons == 6, 'AddCommand did not extend the bar')
         widget:Shutdown()
         assert(__state.removed_models['zk_global_commands'], 'model not removed')
+    """,
+    'gui_rmlui_economy_panel2': """
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/economy_panel.rml'].shown, 'panel not shown')
+        local m = __state.models['zk_economy_panel']
+
+        widget:GameFrame(TEAM_SLOWUPDATE_RATE and TEAM_SLOWUPDATE_RATE or 30)
+        assert(m.m_fill_pct == '50%', 'metal fill wrong: ' .. tostring(m.m_fill_pct))
+        assert(m.e_fill_pct == '30%', 'energy fill wrong: ' .. tostring(m.e_fill_pct))
+        assert(tostring(m.m_flow_text):find('+'), 'metal flow missing: ' .. tostring(m.m_flow_text))
+        assert(tostring(m.e_flow_text):find('+'), 'energy flow missing: ' .. tostring(m.e_flow_text))
+        assert(m.m_income_text ~= '', 'income text empty')
+        assert(m.od1_text ~= '', 'od text empty')
+
+        -- reserve sync (ran inside GameFrame via UpdateCustomParamResourceData)
+        assert(m.m_reserve_pct ~= nil, 'reserve fill missing')
+
+        -- external contract
+        WG.EconomyPanel.SetFlashEnabled(false)
+        WG.EconomyPanel.SetEconomyPanelVisibility(false, false)
+        assert(__state.docs['LuaUI/Widgets/rmlui/economy_panel.rml'].hidden, 'panel did not hide')
+        WG.EconomyPanel.SetEconomyPanelVisibility(true, false)
+        assert(__state.docs['LuaUI/Widgets/rmlui/economy_panel.rml'].shown, 'panel did not reshow')
+
+        m.toggle_extra()
+        assert(m.extra_visible == false, 'extra did not toggle')
+        widget:Shutdown()
+        assert(__state.removed_models['zk_economy_panel'], 'model not removed')
     """,
     'gui_rmlui_chicken': """
         modes = {[3] = 1}

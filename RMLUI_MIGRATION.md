@@ -54,7 +54,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_chili_share.lua | 1639 | pending | |
 | gui_chili_deluxeplayerlist.lua | 1688 | pending | |
 | gui_chili_commander_upgrade.lua | 1103 | pending | |
-| gui_chili_economy_panel2.lua | 1883 | pending | |
+| gui_chili_economy_panel2.lua | 1883 | ported | gui_rmlui_economy_panel2.lua + rmlui/economy_panel.rml (full ally-team aggregation, reserve bars, blink, warnings, extras; reuses the real ecopanels.lua/overdrive.lua headers with an escape-strip bridge; two dockable windows merged into one document; colorbar option approximated as bool) | |
 | gui_chili_core_selector.lua | 2064 | pending | |
 | gui_chili_integral_menu.lua | 2882 | pending | |
 | gui_chili_selections_and_cursortip.lua | 3172 | pending | |
