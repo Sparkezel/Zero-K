@@ -752,6 +752,27 @@ SCENARIO_CONFIG = {
             'playerName': 'Player0',
         }},
     },
+    'gui_rmlui_planetwars': {
+        'modoptions': {
+            'planet': 'Talus', 'attackingfaction': 'armada', 'attackingfactionname': 'Armada',
+            'attackingfactioncolor': 'FF8000', 'defendingfaction': 'gorg', 'defendingfactionname': 'Gorg',
+            'defendingfactioncolor': '00FF40',
+            'pw_dropshipip': '10', 'pw_baseip': '5', 'pw_defenseip': '3',
+            'pw_attackerwinlosecc': '0.5', 'pw_defenderwinkillcc': '0.5',
+            'pw_attackerip': '12', 'pw_neededip': '20',
+        },
+        'rules': {
+            'pw_structureList_count': 2,
+            'pw_structureList_1': 'staticmex', 'pw_structureList_2': 'turretheavy',
+            'pw_evacuable_state': 1,
+            'pw_teleport_charge': 450, 'pw_teleport_charge_needed': 1000,
+            'pw_structureDestroyed_1': 'staticmex',
+            'pw_teleport_unitname': 'turretheavy',
+        },
+        'file_exists': {'LuaUI/Configs/Factions/armada.png': True, 'LuaUI/Configs/Factions/gorg.png': True},
+        'unitdefs': {'staticmex': {'id': 1, 'humanName': 'Metal Extractor'}, 'turretheavy': {'id': 2, 'humanName': 'Heavy Turret'}},
+        'teamlist': [0],
+    },
 }
 
 PRELOAD = {
@@ -1259,6 +1280,44 @@ SCENARIOS = {
         widget:Shutdown()
         assert(__state.removed_models['zk_savegame'], 'model not removed')
         assert(__state.docs['LuaUI/Widgets/rmlui/savegame.rml'].closed, 'doc not closed')
+    """,
+    'gui_rmlui_planetwars': """
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/planetwars_info.rml'].shown, 'document not shown')
+        local m = __state.models['zk_planetwars']
+
+        assert(m.attacker_visible == true, 'attacker row missing')
+        assert(m.attacker_name == 'Armada', 'attacker name mismatch: ' .. tostring(m.attacker_name))
+        assert(m.attacker_icon_visible == true, 'attacker icon missing')
+        assert(m.defender_visible == true and m.defender_name == 'Gorg', 'defender mismatch')
+        assert(tostring(m.instructions_text):find('pw_instruction_who_pvp_defender'), 'instructions text missing')
+
+        widget:GamePreload()
+        assert(m.teleport_visible == true, 'teleport window not created')
+        assert(#m.structures == 2, 'expected 2 structures, got ' .. tostring(#m.structures))
+        assert(m.progress_pct == '45%', 'progress wrong: ' .. tostring(m.progress_pct))
+        assert(tostring(m.teleport_label):find('evac_charging'), 'label should be charging: ' .. tostring(m.teleport_label))
+
+        widget:GameFrame(13)
+        assert(tostring(m.structures[1].text):find('x Metal Extractor'), 'destroyed marker missing: ' .. tostring(m.structures[1].text))
+        assert(tostring(m.structures[1].color):find('255,0,0'), 'destroyed color wrong')
+        local c1 = m.structures[2].color
+        widget:GameFrame(23)
+        assert(m.structures[2].color ~= c1, 'teleport flash did not toggle')
+
+        widget:GameFrame(121)
+        assert(m.faction_visible == false, 'faction window should hide after game start')
+
+        m.toggle_teleport()
+        assert(m.teleport_visible == false, 'teleport toggle failed')
+        m.toggle_teleport()
+        assert(m.teleport_visible == true, 'teleport toggle failed')
+        m.close_instructions()
+        assert(m.instructions_visible == false, 'instructions close failed')
+
+        widget:Shutdown()
+        assert(__state.removed_models['zk_planetwars'], 'model not removed')
+        assert(__state.docs['LuaUI/Widgets/rmlui/planetwars_info.rml'].closed, 'doc not closed')
     """,
 }
 
