@@ -356,6 +356,13 @@ local function make_env(cfg)
             return #units
         end,
         IsUnitSelected = function(unitID) return cfg.unit_selected or false end,
+        WorldToScreenCoords = function(x, y, z) return 500, 500, 0 end,
+        GetUnitHeight = function(unitID) return cfg.unit_height or 30 end,
+        GetUnitIsDead = function(unitID) return cfg.unit_dead or false end,
+        ValidUnitID = function(unitID) return true end,
+        GetActiveCommand = function() return 0 end,
+        GetSelectedUnits = function() return {} end,
+        GetTeamUnits = function(teamID) return {} end,
         GetPlayerInfo = function(pid, _)
             return "Player" .. tostring(pid), true, false, pid, 0, 0, 0, "XX", 0, {}
         end,
@@ -438,6 +445,8 @@ local function make_env(cfg)
         __index = function(_, k)
             if k == 'CreateList' then return function() return 1 end end
             if k == 'DeleteList' then return noop end
+            if k == 'GetTextWidth' then return function() return 0.5 end end
+            if k == 'GetTextHeight' then return function() return 1, 0, 1 end end
             return noop
         end,
     }
@@ -711,6 +720,25 @@ SCENARIO_CONFIG = {
             20: {'id': 20, 'name': 'fighterbomber', 'canFly': True, 'customParams': {}},
         },
         'game_seconds': 100,
+    },
+    'gui_rmlui_unit_clippy': {
+        'teamlist': [0, 1],
+        'gameframe': 100,
+        'in_view': True,
+        'unitdefs': {
+            'staticcon': {'id': 30},
+            'factoryshield': {'id': 21},
+            'staticnuke': {'id': 23},
+            'staticheavyarty': {'id': 26},
+            'turretheavy': {'id': 27},
+        },
+        'UnitDefs': {
+            21: {'id': 21, 'metalCost': 200, 'customParams': {}},
+        },
+        'teamresources': {
+            'metal': {'curr': 19000, 'stor': 20000, 'pull': 8, 'inco': 15, 'expe': 7, 'shar': 0, 'sent': 0, 'reci': 1},
+            'energy': {'curr': 19000, 'stor': 20000, 'pull': 25, 'inco': 40, 'expe': 20, 'shar': 0, 'sent': 0, 'reci': 2},
+        },
     },
 }
 
@@ -1142,6 +1170,29 @@ SCENARIOS = {
         widget:Shutdown()
         assert(__state.removed_models['zk_tip_dispenser'], 'model not removed')
         assert(__state.docs['LuaUI/Widgets/rmlui/tip_dispenser.rml'].closed, 'doc not closed')
+    """,
+    'gui_rmlui_unit_clippy': """
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/unit_clippy.rml'].shown, 'clippy doc not shown')
+        local m = __state.models['zk_unit_clippy']
+
+        widget:UnitFinished(100, 21, 0)
+        widget:GameFrame(2000)
+        widget:UnitCommand(200, 21, 0, -21, {}, {})
+        assert(#m.tips == 1, 'factory duplicate tip missing: ' .. tostring(#m.tips))
+        assert(tostring(m.tips[1].text):find('already have one'), 'tip text mismatch: ' .. tostring(m.tips[1].text))
+        assert(m.tips[1].visible == true, 'tip should be visible while in view')
+        assert(tostring(m.tips[1].x):find('px'), 'x should be pixel-styled')
+
+        widget:Update(0.3)
+        assert(#m.tips == 1, 'tip should persist after update')
+
+        widget:UnitDestroyed(200, 21, 0)
+        assert(#m.tips == 0, 'tip should be disposed when its unit dies')
+
+        widget:Shutdown()
+        assert(__state.removed_models['zk_unit_clippy'], 'model not removed')
+        assert(__state.docs['LuaUI/Widgets/rmlui/unit_clippy.rml'].closed, 'doc not closed')
     """,
 }
 
