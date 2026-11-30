@@ -40,7 +40,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_chili_gesture_menu.lua | 814 | pending | |
 | gui_chili_cheats.lua | 973 | pending | |
 | gui_chili_endgamewindow.lua | 683 | pending (needs gui_chili_endgraph stats contract ported first: WG.MakeStatsPanel/WG.AddPlayerStatsToPanel pass chili panels between widgets) | |
-| gui_savegame.lua | 603 | pending | |
+| gui_savegame.lua | 603 | ported | `gui_rmlui_savegame.lua` + `rmlui/savegame.rml` — save/load window as one document with mode flag; `WG.SaveGame.CreateSaveWindow/CreateLoadWindow` contract, autosave GameFrame timer, `MatchmakerAutosaveRequired` handler and load/save/delete confirmations preserved; delete/overwrite confirm uses a built-in confirm overlay (WG.crude.MakeExitConfirmWindow is still stubbed in the epicmenu port); original's accidental-global `path` fixed |
 | gui_planetwars_info.lua | 630 | pending | |
 | gui_attrition_counter.lua | 648 | ported | `gui_rmlui_attrition_counter.lua` + `rmlui/attrition_counter.rml` — kill/loss tracking logic ported verbatim; manual chili x-position layout replaced by flex rows; tooltips as native `title` attributes; GlobalCommandBar toggle kept |
 | gui_chili_rogue_rewards.lua | 758 | ported | `gui_rmlui_rogue_rewards.lua` + `rmlui/rogue_rewards.rml` — reward category/option selection, galaxy map (positioned planet buttons), loadout sections with item grids, Start Battle flow; GetSpecialFont/chili fonts dropped, disabled/selected states are data-bound classes |
