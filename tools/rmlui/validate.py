@@ -360,6 +360,8 @@ local function make_env(cfg)
         GetUnitHeight = function(unitID) return cfg.unit_height or 30 end,
         GetUnitIsDead = function(unitID) return cfg.unit_dead or false end,
         GetUnitIsStunned = function(unitID) return cfg.unit_stunned or false, false, false end,
+        GetUnitResources = function(unitID) return 0, 0, 0, 0 end,
+        GetReplayLength = function() return cfg.replay_length or 0 end,
         GetTeamStatsHistory = function(teamID, from, to)
             local out = {}
             local fromB = from or 0
@@ -434,6 +436,10 @@ local function make_env(cfg)
         SendLuaRulesMsg = function(m) state.sent_messages[#state.sent_messages + 1] = m end,
         SendLuaMenuMsg = function(m) state.sent_menu_messages[#state.sent_menu_messages + 1] = m end,
         PlaySoundFile = noop,
+        PlaySoundStream = function(track, vol) state.played_streams = state.played_streams or {}; state.played_streams[#state.played_streams + 1] = track end,
+        StopSoundStream = noop,
+        PauseSoundStream = noop,
+        GetSoundStreamTime = function() return cfg.stream_time or 5, cfg.stream_total or 200 end,
         GetCmdDescIndex = function() return 1 end,
         SetActiveCommand = noop,
         Reload = function(script) state.reload_script = script end,
@@ -446,6 +452,7 @@ local function make_env(cfg)
     local vfs = {
         Include = function(path) return (cfg.includes or {})[path] or callable_empty end,
         DirList = function(path, filter) return cfg.dirlist or {} end,
+        SubDirs = function(path, pattern, mode, flag) return cfg.subdirs or {} end,
         FileExists = function(p) return ((cfg.file_exists or {})[p]) or false end,
         RAW = 0, ZIP = 4, DEF_MODE = 0,
     }
@@ -490,6 +497,7 @@ local function make_env(cfg)
         end,
         UpdateCallIn = noop,
         RemoveCallIn = noop,
+        RemoveWidgetCallIn = function(_, name) state.removed_callins = state.removed_callins or {}; state.removed_callins[name] = true end,
         customCommands = {},
         orderList = {},
         knownWidgets = {},
@@ -811,6 +819,26 @@ SCENARIO_CONFIG = {
         },
     },
     'gui_rmlui_mission_objectives': {'file_exists': {'mission.lua': True}},
+    'gui_rmlui_replay_controls': {'replay': True, 'replay_length': 300, 'gameframe': 0},
+    'gui_rmlui_music_player': {
+        'subdirs': ['sounds/music/d700/peace/'],
+        'dirlist': ['sounds/music/d700/peace/song1.ogg'],
+        'gameframe': 0,
+    },
+    'gui_rmlui_resource_bars': {
+        'teamlist': [0],
+        'rules': {
+            'OD_allies': 1, 'OD_team_metalBase': 10, 'OD_team_metalOverdrive': 5, 'OD_team_metalMisc': 1,
+            'OD_team_energyIncome': 30, 'OD_team_energyOverdrive': 20, 'OD_team_energyWaste': 0,
+            'OD_metalBase': 10, 'OD_metalOverdrive': 5, 'OD_metalMisc': 1, 'OD_metalSkim': 0,
+            'OD_energyIncome': 30, 'OD_energyOverdrive': 20, 'OD_energyChange': 0,
+            'extraMetalPull': 0, 'extraEnergyPull': 0,
+        },
+        'teamresources': {
+            'metal': {'curr': 5000, 'stor': 20000, 'pull': 8, 'inco': 15, 'expe': 7, 'shar': 0, 'sent': 0, 'reci': 1},
+            'energy': {'curr': 3000, 'stor': 20000, 'pull': 25, 'inco': 40, 'expe': 20, 'shar': 0, 'sent': 0, 'reci': 2},
+        },
+    },
 }
 
 PRELOAD = {
@@ -1384,6 +1412,83 @@ SCENARIOS = {
         widget:Shutdown()
         assert(__state.removed_models['zk_field_factory'], 'model not removed')
         assert(__state.docs['LuaUI/Widgets/rmlui/field_factory.rml'].closed, 'doc not closed')
+    """,
+    'gui_rmlui_music_player': """
+        widget:Initialize()
+        assert(WG.Music and WG.Music.StartTrack and WG.Music.PlayGameOverMusic, 'WG.Music service missing')
+        local m = __state.models['zk_music_player']
+        widget:Update(0.05)
+        assert(m.progress_text ~= '', 'progress text empty')
+
+        WG.Music.StartTrack('custom_track.ogg')
+        assert(m.track_name == 'custom_track.ogg', 'track name not updated: ' .. tostring(m.track_name))
+        assert(#__state.played_streams >= 1, 'stream not played')
+
+        widget:GameOver()
+        assert(m.track_name == 'sounds/music/d700/peace/song1.ogg', 'victory track not played: ' .. tostring(m.track_name))
+        assert(WG.Music.GetMusicType() == 'victory', 'music type wrong: ' .. tostring(WG.Music.GetMusicType()))
+
+        options.show_music.value = true
+        options.show_music.OnChange(options.show_music)
+        assert(m.panel_visible == true, 'panel did not show')
+
+        widget:Shutdown()
+        assert(WG.Music == nil, 'WG.Music not cleared')
+        assert(__state.removed_models['zk_music_player'], 'model not removed')
+    """,
+    'gui_rmlui_replay_controls': """
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/replay_controls.rml'].shown, 'replay controls not shown')
+        local m = __state.models['zk_replay_controls']
+        assert(#m.speed_buttons == 6, 'expected 6 speed buttons, got ' .. tostring(#m.speed_buttons))
+        assert(m.skip_visible == true, 'skip button should show at frame 0')
+        assert(m.play_label == 'pause', 'initial play label wrong: ' .. tostring(m.play_label))
+
+        m.click_speed(3)
+        local cmds = __state.sent_commands
+        assert(cmds[#cmds] == 'setmaxspeed 50', 'max speed reset missing: ' .. tostring(cmds[#cmds]))
+        assert(m.speed_buttons[3].selected == true, 'speed button not selected')
+
+        m.click_playpause()
+        assert(m.play_label == 'play', 'pause label wrong')
+        local found = false
+        for _, c in ipairs(cmds) do
+            if c == 'pause 1' then found = true end
+        end
+        assert(found, 'pause command not sent')
+
+        m.click_skip()
+        found = false
+        for _, c in ipairs(cmds) do
+            if c == 'forcestart' then found = true end
+        end
+        assert(found, 'forcestart not sent')
+
+        widget:AddConsoleMessage({text = 'Beginning demo playback'})
+        widget:GameFrame(1)
+        assert(m.skip_visible == false, 'skip button should hide after frame 1')
+        widget:GameFrame(100)
+        assert(m.speed_fill == '1%', 'speed fill wrong: ' .. tostring(m.speed_fill))
+
+        widget:Shutdown()
+        assert(__state.removed_models['zk_replay_controls'], 'model not removed')
+    """,
+    'gui_rmlui_resource_bars': """
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/resource_bars.rml'].shown, 'resbars not shown')
+        local m = __state.models['zk_resource_bars']
+        widget:GameFrame(30)
+        assert(m.m_fill == '50%', 'metal fill wrong: ' .. tostring(m.m_fill))
+        assert(m.m_stored_text == '5000/10000', 'metal stored wrong: ' .. tostring(m.m_stored_text))
+        assert(m.e_fill == '30%', 'energy fill wrong: ' .. tostring(m.e_fill))
+        assert(m.e_stored_text == '3000/10000', 'energy stored wrong: ' .. tostring(m.e_stored_text))
+        assert(tonumber(m.m_income) ~= nil, 'metal income missing: ' .. tostring(m.m_income))
+        assert(tostring(m.m_tooltip):find('Team Metal Economy'), 'metal tooltip missing')
+        assert(tostring(m.e_tooltip):find('Team Energy Economy'), 'energy tooltip missing')
+        assert(#__state.sent_messages >= 2, 'default reserves not sent')
+        widget:Update(0.5)
+        widget:Shutdown()
+        assert(__state.removed_models['zk_resource_bars'], 'model not removed')
     """,
     'gui_rmlui_mission_objectives': """
         widget:Initialize()

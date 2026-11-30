@@ -28,7 +28,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_roi_tracker.lua | 199 | ported | gui_rmlui_roi_tracker.lua + rmlui/roi_tracker.rml |
 | gui_chili_display_keys.lua | 421 | ported | gui_rmlui_display_keys.lua + rmlui/display_keys.rml |
 | gui_pauseScreen.lua | 425 | n/a | no chili usage (raw GL draw) |
-| gui_replay_controls.lua | 431 | pending | |
+| gui_replay_controls.lua | 431 | ported | `gui_rmlui_replay_controls.lua` + `rmlui/replay_controls.rml` — speed buttons with selection, pause/play, skip-pregame (forcestart/skip commands, demo-start detection), replay progress bar, auto-pause logic; click-to-seek + hover-time on the progress bar dropped (chili mouse-position math; note in ledger) |
 | gui_chili_chicken.lua | 558 | ported | gui_rmlui_chicken.lua + rmlui/chicken.rml (rules polling, anger/aggression colors, wave messages as data-bound overlay; gl wave-text animation replaced by document overlay) | |
 | gui_chili_global_commands.lua | 555 | ported | gui_rmlui_global_commands.lua + rmlui/global_commands.rml (WG.GlobalCommandBar.AddCommand kept; team-color combobox approximated as a cycle button; epicmenu meta-click kept via data-click meta dispatch) | |
 | gui_chili_chatbubbles.lua | 649 | ported | gui_rmlui_chatbubbles.lua + rmlui/chatbubbles.rml |
@@ -36,7 +36,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_chili_facbar.lua | 741 | pending | |
 | gui_chili_crudeplayerlist.lua | 750 | pending | |
 | gui_chili_crudeplayerlist_old.lua | 992 | n/a (legacy copy, delete with chili) | |
-| gui_chili_resource_bars.lua | 786 | pending | |
+| gui_chili_resource_bars.lua | 786 | ported | `gui_rmlui_resource_bars.lua` + `rmlui/resource_bars.rml` — full team-econ aggregation with overdrive/waste math, stall/excess blink via data-bound colors, reserve overlays + `mreserve:/ereserve:` messages and WG.*StorageReserve contract, worker-usage bar, detailed tooltips (chili color escapes dropped from Format) |
 | gui_chili_gesture_menu.lua | 814 | pending | |
 | gui_chili_cheats.lua | 973 | pending | |
 | gui_chili_endgamewindow.lua | 683 | ported | `gui_rmlui_endgamewindow.lua` + `rmlui/endgame_window.rml` — Awards/Statistics/APM tabs, award rows, APM rows, grouped bar chart for stats, exit-to-lobby; `WG.awardList` read and endgame caption/timer logic kept |
@@ -73,7 +73,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | tipdispenser.lua | 528 | ported | `gui_rmlui_tip_dispenser.lua` + `rmlui/tip_dispenser.rml` — contextual/weighted tip engine and unit-tip unlocking ported verbatim (uses tipconfig globals for unit-kind tables); chili color escapes in tip text are stripped for RmlUi plain text; dead sound-table code and commented-out early-game tips block dropped; close button sends `luaui disablewidget` |
 | gui_news_ticker.lua | 472 | ported | `gui_rmlui_news_ticker.lua` + `rmlui/news_ticker.rml` — event feed as data-bound scrolling labels; chili per-pixel label layout replaced with model x-positions; click-to-camera, sounds with timeout, resource excess/stall warnings kept; unused `ExportUtilities.lua` include dropped |
 | gui_hud_presets.lua | 1598 | pending | |
-| snd_music2.lua | 710 | pending | |
+| snd_music2.lua | 710 | ported | `gui_rmlui_music_player.lua` + `rmlui/music_player.rml` — full combat-music state machine (war/peace thresholds, dethklok ring buffer, briefing/looping/victory/defeat tracks, album selection + reload continuation) verbatim; track-name panel is a data-bound document; WG.Music service contract kept; fixed Lua 5.5 float randomseed |
 | camera_replaycam.lua | 1717 | pending | |
 | gui_highlight_unit_gl4.lua | 264 | n/a | only reads WG.Chili.Screen0 for hit-testing; works unchanged under RmlUi (Screen0 read is guarded) |
 | map_edge_barrier.lua | 257 | n/a | no chili usage (raw GL draw) |
