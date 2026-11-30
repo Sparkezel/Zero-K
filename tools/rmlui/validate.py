@@ -345,6 +345,14 @@ local function make_env(cfg)
             return 1, "MockAI", 0, "MOCK", "1", {}
         end,
         GetMapDrawMode = function() return cfg.mapdrawmode or 'normal' end,
+        GetGameSeconds = function() return cfg.game_seconds or 0 end,
+        SetSoundStreamVolume = noop,
+        Utilities = {
+            GetHumanName = function(def) return (def and def.humanName) or 'UnknownUnit' end,
+            tobool = function(v) return v == '1' or v == true end,
+            IsNanOrInf = function(v) return v ~= v end,
+            Gametype = { IsSinglePlayer = function() return (cfg.singleplayer ~= false) end },
+        },
         GetModKeyState = function() return false, false, false, false end,
         GetMouseState = function() return 0, 0, false, false, false end,
         SendCommands = function(cmds)
@@ -399,6 +407,10 @@ local function make_env(cfg)
 
     local widget_handler = {
         RemoveWidget = function(_, w) state.removed[#state.removed + 1] = w or true end,
+        RegisterGlobal = function(_, name, fn) state.globals = state.globals or {}; state.globals[name] = fn end,
+        DeregisterGlobal = function(_, name)
+            if state.globals then state.globals[name] = nil end
+        end,
         UpdateCallIn = noop,
         RemoveCallIn = noop,
         customCommands = {},
@@ -454,6 +466,8 @@ local function make_env(cfg)
     end
     env._G = env
     env.GetInfo = function() return env.widget:GetInfo() end
+    if cfg.widget_difficulties then env.widget.difficulties = cfg.widget_difficulties end
+    for k, v in pairs(cfg.globals or {}) do env[k] = v end
     return env, state
 end
 
@@ -507,6 +521,32 @@ SCENARIO_CONFIG = {
         ]},
     },
     'gui_rmlui_roi_tracker': {'teamlist': [0, 1], 'teamrules': {'OD_RoI_metalDue': 5, 'OD_base_metalDue': 3, 'OD_metalBase': 2.5, 'OD_metalOverdrive': 1.5}},
+    'gui_rmlui_chicken': {
+        'rules': {'difficulty': 3, 'queenTime': 1800, 'humanAggro': 0.5, 'lagging': 0,
+                  'techAccel': 90, 'malus': 1, 'roostCount': 4, 'roostKills': 2,
+                  'chickenCount': 0, 'chickenKills': 0, 'chickensCount': 7, 'chickensKills': 3},
+        'modoptions': {'eggs': '0', 'speedchicken': '0'},
+        'game_seconds': 900,
+        'globals': {'modes': {3: 1}},
+        'widget_difficulties': {1: {
+            'chickenTypes': {'chickens': {'time': 0}, 'chicken': {'time': 60}},
+            'burrowRespawnChance': 0.25, 'burrowQueenTime': 30,
+            'humanAggroPerBurrow': 0.02, 'humanAggroDecay': 0.1,
+            'techTimeFloorFactor': 0.25, 'chickenSpawnRate': 45,
+            'humanAggroQueenTimeMin': 0, 'humanAggroQueenTimeMax': 10,
+            'humanAggroQueenTimeFactor': 1, 'humanAggroTechTimeRegress': 2,
+            'humanAggroTechTimeProgress': 2, 'burrowSpawnRate': 40,
+            'burrowRegressTime': 60, 'miniQueenTime': {0.5},
+        }},
+        'includes': {'LuaUI/Configs/chickengui_config.lua': {
+            'roostName': 'roost',
+            'difficulties': {0: 0, 1: 'Beginner', 3: 'Easy'},
+            'colorSet': {
+                'chicken': '\\255\\184\\100\\255',
+                'chickens': '\\255\\100\\255\\100',
+            },
+        }},
+    },
     'gui_rmlui_ai_start_pos': {'modoptions': {}},
 }
 
@@ -647,6 +687,53 @@ SCENARIOS = {
         assert(#m.buttons == 6, 'AddCommand did not extend the bar')
         widget:Shutdown()
         assert(__state.removed_models['zk_global_commands'], 'model not removed')
+    """,
+    'gui_rmlui_chicken': """
+        modes = {[3] = 1}
+        widget.difficulties = {
+            [1] = {
+                chickenTypes = {chickens = {time = 0}, chicken = {time = 60}},
+                burrowRespawnChance = 0.25,
+                burrowQueenTime = 30,
+                humanAggroPerBurrow = 0.02,
+                humanAggroDecay = 0.1,
+                techTimeFloorFactor = 0.25,
+                chickenSpawnRate = 45,
+                humanAggroQueenTimeMin = 0,
+                humanAggroQueenTimeMax = 10,
+                humanAggroQueenTimeFactor = 1,
+                humanAggroTechTimeRegress = 2,
+                humanAggroTechTimeProgress = 2,
+                burrowSpawnRate = 40,
+                burrowRegressTime = 60,
+                miniQueenTime = {0.5},
+            },
+        }
+        widget:Initialize()
+        assert(__state.globals and __state.globals['ChickenEvent'], 'ChickenEvent not registered')
+        assert(__state.docs['LuaUI/Widgets/rmlui/chicken.rml'].shown, 'panel not shown')
+        local m = __state.models['zk_chicken_panel']
+        assert(tostring(m.anger_text):find('Hive Anger'), 'anger not set: ' .. tostring(m.anger_text))
+        assert(tostring(m.chickens_text):find('7'), 'chicken count not set: ' .. tostring(m.chickens_text))
+        assert(tostring(m.burrows_text):find('4/2'), 'burrow count not set: ' .. tostring(m.burrows_text))
+
+        __state.globals['ChickenEvent']({type = 'wave', 'chicken', 'chickens', 2, 3})
+        assert(m.wave_active == true, 'wave message not active')
+        assert(#m.wave_lines >= 2, 'wave lines missing')
+
+        __state.globals['ChickenEvent']({type = 'queen'})
+        assert(tostring(m.wave_lines[1].text) == 'The Hive is angered!', 'queen message wrong')
+
+        m.toggle()
+        assert(__state.docs['LuaUI/Widgets/rmlui/chicken.rml'].hidden, 'toggle did not hide')
+        m.toggle()
+        assert(__state.docs['LuaUI/Widgets/rmlui/chicken.rml'].shown, 'toggle did not show')
+
+        widget:GameFrame(60)
+        widget:GameFrame(31)
+        widget:Shutdown()
+        assert(not __state.globals['ChickenEvent'], 'ChickenEvent not deregistered')
+        assert(__state.docs['LuaUI/Widgets/rmlui/chicken.rml'].closed, 'doc not closed')
     """,
     'gui_rmlui_epicmenu': """
         local changeCalls = 0
