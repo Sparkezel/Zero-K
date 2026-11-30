@@ -44,7 +44,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_planetwars_info.lua | 630 | ported | `gui_rmlui_planetwars_info.lua` + `rmlui/planetwars_info.rml` — faction display, evac/teleport meter (progress, structure list with destroyed/evacuated/teleport-flash markers) and battle-instructions windows as one three-panel document; chili color-escape text replaced with data-bound rgba colors; GlobalCommandBar toggles kept; instructions color codes stripped for plain text |
 | gui_attrition_counter.lua | 648 | ported | `gui_rmlui_attrition_counter.lua` + `rmlui/attrition_counter.rml` — kill/loss tracking logic ported verbatim; manual chili x-position layout replaced by flex rows; tooltips as native `title` attributes; GlobalCommandBar toggle kept |
 | gui_chili_rogue_rewards.lua | 758 | ported | `gui_rmlui_rogue_rewards.lua` + `rmlui/rogue_rewards.rml` — reward category/option selection, galaxy map (positioned planet buttons), loadout sections with item grids, Start Battle flow; GetSpecialFont/chili fonts dropped, disabled/selected states are data-bound classes |
-| gui_chili_facpanel.lua | 1200 | pending | |
+| gui_chili_facpanel.lua | 1200 | ported | gui_rmlui_facpanel.lua + rmlui/facpanel.rml (drag-drop queue reordering dropped: chili mouse-geometry feature) |
 | gui_chili_spectator_panels.lua | 1094 | pending | |
 | gui_chili_chat2_1.lua | 1086 | pending | |
 | gui_chili_keyboardmenu.lua | 1307 | pending | |

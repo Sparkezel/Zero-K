@@ -456,6 +456,11 @@ local function make_env(cfg)
         SendLuaRulesMsg = function(m) state.sent_messages[#state.sent_messages + 1] = m end,
         SendLuaMenuMsg = function(m) state.sent_menu_messages[#state.sent_menu_messages + 1] = m end,
         PlaySoundFile = noop,
+        GetAllUnits = function() return cfg.all_units or (cfg.team_units or {})[cfg.local_team_id or 0] or {} end,
+        GetUnitAllyTeam = function(unitID) return cfg.unit_ally or 0 end,
+        GetFactoryCommands = function(unitID, count)
+            return cfg.factory_commands or {}
+        end,
         PlaySoundStream = function(track, vol) state.played_streams = state.played_streams or {}; state.played_streams[#state.played_streams + 1] = track end,
         StopSoundStream = noop,
         PauseSoundStream = noop,
@@ -870,6 +875,21 @@ SCENARIO_CONFIG = {
         'teamlist': [0, 1],
         'team_ally': {0: 0, 1: 0},
         'selected_count': 2,
+    },
+    'gui_rmlui_facpanel': {
+        'teamlist': [0],
+        'team_units': {0: [300]},
+        'UnitDefs': {
+            300: {'id': 300, 'name': 'factorytank', 'humanName': 'Tank Plant', 'metalCost': 750,
+                  'isFactory': True, 'buildOptions': [301, 302], 'customParams': {}, 'tooltip': 'Produces tanks'},
+            301: {'id': 301, 'name': 'cortexmex', 'humanName': 'Metal Extractor', 'metalCost': 60, 'customParams': {}, 'tooltip': 'Extracts metal'},
+            302: {'id': 302, 'name': 'cortexsolar', 'humanName': 'Solar Collector', 'metalCost': 75, 'customParams': {}, 'tooltip': 'Makes energy'},
+        },
+        'build_queue': [{301: 2}, {302: 1}],
+        'build_progress': 0.5,
+        'building_id': 500,
+        'unit_health': 50,
+        'unitdefs_lookup': {500: 301},
     },
     'gui_rmlui_facbar': {
         'teamlist': [0],
@@ -1520,6 +1540,36 @@ SCENARIOS = {
         widget:Shutdown()
         assert(__state.removed_models['zk_crude_playerlist'], 'model not removed')
         assert(__state.docs['LuaUI/Widgets/rmlui/crudeplayerlist.rml'].closed, 'doc not closed')
+    """,
+    'gui_rmlui_facpanel': """
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/facpanel.rml'].shown, 'facpanel not shown')
+        local m = __state.models['zk_facpanel']
+        assert(#m.rows == 1, 'expected 1 fac row, got ' .. tostring(#m.rows))
+        local row = m.rows[1]
+        assert(row.is_separator == false, 'first row should not be a separator')
+        assert(row.icon == '#300', 'fac icon wrong: ' .. tostring(row.icon))
+        assert(row.show_q == true, 'queue row should show when unselected')
+        assert(#row.buttons == 2, 'expected 2 build options')
+        assert(row.buttons[1].count == '2', 'queue count wrong: ' .. tostring(row.buttons[1].count))
+        assert(#row.qbuttons == 2, 'expected 2 queue buttons')
+        assert(row.eta_text ~= nil, 'eta text missing')
+
+        widget:SelectionChanged({300})
+        assert(m.rows[1].show_bo == true, 'selection should show build options')
+        assert(m.rows[1].selected == true, 'selected flag missing')
+
+        m.click_build(1, 1)
+        local order = __state.orders and __state.orders[#__state.orders]
+        assert(order and order.unitID == 300 and order.cmdID == -301, 'build order not sent: ' .. tostring(order and order.cmdID))
+
+        m.click_clear(1)
+        widget:UnitDestroyed(300, 300, 0)
+        assert(#m.rows == 0, 'factory not removed')
+
+        widget:Shutdown()
+        assert(__state.removed_models['zk_facpanel'], 'model not removed')
+        assert(__state.docs['LuaUI/Widgets/rmlui/facpanel.rml'].closed, 'doc not closed')
     """,
     'gui_rmlui_facbar': """
         widget:Initialize()
