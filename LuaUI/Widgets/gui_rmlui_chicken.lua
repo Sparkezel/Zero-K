@@ -358,7 +358,7 @@ function ChickenEvent(chickenEventArgs)
 end
 
 function widget:Update()
-	if model.wave_active and waveTime and Spring.DiffTimers(Spring.GetTimer(), waveTime) > 5000 then
+	if model.wave_active and waveTime and Spring.DiffTimers(Spring.GetTimer(), waveTime) > 5 then
 		model.wave_active = false
 		if dm then
 			dm.wave_active = false

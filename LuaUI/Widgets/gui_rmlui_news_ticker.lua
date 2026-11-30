@@ -358,7 +358,7 @@ end
 
 function widget:PlayerRemoved(playerID, reason)
 	local playerName,active,isSpec = Spring.GetPlayerInfo(playerID, false)
-	if spec then return end
+	if isSpec then return end
 	if reason == 0 then
 		AddEvent(playerName .. ' timed out', nil, colorOrange)
 	elseif reason == 1 then
