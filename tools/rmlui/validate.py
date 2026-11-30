@@ -360,6 +360,7 @@ local function make_env(cfg)
         GetUnitHeight = function(unitID) return cfg.unit_height or 30 end,
         GetUnitIsDead = function(unitID) return cfg.unit_dead or false end,
         GetUnitIsStunned = function(unitID) return cfg.unit_stunned or false, false, false end,
+        GetUnitResources = function(unitID) return 0, 0, 0, 0 end,
         GetTeamStatsHistory = function(teamID, from, to)
             local out = {}
             local fromB = from or 0
@@ -811,6 +812,20 @@ SCENARIO_CONFIG = {
         },
     },
     'gui_rmlui_mission_objectives': {'file_exists': {'mission.lua': True}},
+    'gui_rmlui_resource_bars': {
+        'teamlist': [0],
+        'rules': {
+            'OD_allies': 1, 'OD_team_metalBase': 10, 'OD_team_metalOverdrive': 5, 'OD_team_metalMisc': 1,
+            'OD_team_energyIncome': 30, 'OD_team_energyOverdrive': 20, 'OD_team_energyWaste': 0,
+            'OD_metalBase': 10, 'OD_metalOverdrive': 5, 'OD_metalMisc': 1, 'OD_metalSkim': 0,
+            'OD_energyIncome': 30, 'OD_energyOverdrive': 20, 'OD_energyChange': 0,
+            'extraMetalPull': 0, 'extraEnergyPull': 0,
+        },
+        'teamresources': {
+            'metal': {'curr': 5000, 'stor': 20000, 'pull': 8, 'inco': 15, 'expe': 7, 'shar': 0, 'sent': 0, 'reci': 1},
+            'energy': {'curr': 3000, 'stor': 20000, 'pull': 25, 'inco': 40, 'expe': 20, 'shar': 0, 'sent': 0, 'reci': 2},
+        },
+    },
 }
 
 PRELOAD = {
@@ -1384,6 +1399,23 @@ SCENARIOS = {
         widget:Shutdown()
         assert(__state.removed_models['zk_field_factory'], 'model not removed')
         assert(__state.docs['LuaUI/Widgets/rmlui/field_factory.rml'].closed, 'doc not closed')
+    """,
+    'gui_rmlui_resource_bars': """
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/resource_bars.rml'].shown, 'resbars not shown')
+        local m = __state.models['zk_resource_bars']
+        widget:GameFrame(30)
+        assert(m.m_fill == '50%', 'metal fill wrong: ' .. tostring(m.m_fill))
+        assert(m.m_stored_text == '5000/10000', 'metal stored wrong: ' .. tostring(m.m_stored_text))
+        assert(m.e_fill == '30%', 'energy fill wrong: ' .. tostring(m.e_fill))
+        assert(m.e_stored_text == '3000/10000', 'energy stored wrong: ' .. tostring(m.e_stored_text))
+        assert(tonumber(m.m_income) ~= nil, 'metal income missing: ' .. tostring(m.m_income))
+        assert(tostring(m.m_tooltip):find('Team Metal Economy'), 'metal tooltip missing')
+        assert(tostring(m.e_tooltip):find('Team Energy Economy'), 'energy tooltip missing')
+        assert(#__state.sent_messages >= 2, 'default reserves not sent')
+        widget:Update(0.5)
+        widget:Shutdown()
+        assert(__state.removed_models['zk_resource_bars'], 'model not removed')
     """,
     'gui_rmlui_mission_objectives': """
         widget:Initialize()
