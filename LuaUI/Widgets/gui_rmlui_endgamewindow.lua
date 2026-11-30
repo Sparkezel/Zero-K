@@ -55,6 +55,8 @@ local teamColors = {}
 --------------------------------------------------------------------------------
 -- Data model
 
+local UpdateChart
+
 local model
 model = {
 	caption_text = '',
@@ -281,7 +283,7 @@ local functionStats = {
 	end,
 }
 
-local function UpdateChart()
+UpdateChart = function()
 	local teams = Spring.GetTeamList()
 	local statistic = model.selected_stat
 	local graphLength = Spring.GetGameRulesParam("gameover_historyframe")
@@ -322,7 +324,7 @@ local function UpdateChart()
 			if heightPct < 0 then heightPct = 0 end
 			if heightPct > 100 then heightPct = 100 end
 			bars[b] = {
-				h = string.format("%d%%", heightPct),
+				h = string.format("%d%%", math.floor(heightPct + 0.5)),
 			}
 		end
 		entry.bars = bars
@@ -339,8 +341,10 @@ local function ShowTab(tab)
 	model.tab = tab
 end
 
+local documentVisible = false
+
 local function ToggleStatsGraph(wantedState)
-	local currentState = model.tab == 'stats'
+	local currentState = documentVisible
 	if wantedState == nil then
 		wantedState = not currentState
 	end
@@ -350,10 +354,15 @@ local function ToggleStatsGraph(wantedState)
 	end
 
 	if currentState == true then
-		ShowTab('awards')
+		documentVisible = false
+		if document then
+			document:Hide()
+		end
 	else
-		ShowTab('stats')
-		UpdateChart()
+		documentVisible = true
+		if document then
+			document:Show()
+		end
 	end
 end
 

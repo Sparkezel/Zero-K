@@ -65,7 +65,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | unit_global_build_command.lua | 2495 | n/a | no chili usage (command/map drawing only) |
 | gui_lasso_terraform.lua | 2194 | n/a | only reads WG.Chili.Screen0 for hit-testing; works unchanged under RmlUi |
 | unit_dynamic_avoidance_ex.lua | 2168 | n/a | single chili comment/hit-test reference only |
-| mission_objectives.lua | 470 | pending | |
+| mission_objectives.lua | 470 | ported | `gui_rmlui_mission_objectives.lua` + `rmlui/mission_objectives.rml` — objective list with status icons/camera-cycle click; WG.AddObjective/ModifyObjective/AddUnitOrPosToObjective/RemoveObjective and MissionObjectivesFromSynced contracts kept; fixed original UnitDestroyed removal bug (broken reverse loop + table.remove by value) |
 | mission_messagebox_ZK.lua | 684 | pending | |
 | mission_galaxy_battle_handler.lua | 1070 | pending | |
 | nubtron.lua | 937 | pending | |
