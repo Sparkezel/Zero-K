@@ -34,18 +34,18 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_chili_chatbubbles.lua | 649 | ported | gui_rmlui_chatbubbles.lua + rmlui/chatbubbles.rml |
 | gui_chili_endgraph.lua | 771 | deferred | stats-graph line rendering uses chili DrawControl/gl.BeginEnd; the EndGame Window port (gui_rmlui_endgamewindow) renders the selected stat as a grouped bar chart instead. Full line-graph port blocked on a canvas/polyline equivalent in Recoil's RmlUi bindings — revisit after in-game verification |
 | gui_chili_facbar.lua | 741 | ported | `gui_rmlui_facbar.lua` + `rmlui/facbar.rml` — per-factory rows with icon, build-options grid (queued state, counts, build progress) and queue row swap on selection; click-build with modkey options, fac select, goto, greedy waypoint mode via TraceScreenRay orders; chili boStack/qStore/childrenByName bookkeeping replaced by a rebuilt facs array |
-| gui_chili_crudeplayerlist.lua | 750 | pending | |
+| gui_chili_crudeplayerlist.lua | 750 | ported | gui_rmlui_crudeplayerlist.lua + rmlui/crudeplayerlist.rml |
 | gui_chili_crudeplayerlist_old.lua | 992 | n/a (legacy copy, delete with chili) | |
 | gui_chili_resource_bars.lua | 786 | ported | `gui_rmlui_resource_bars.lua` + `rmlui/resource_bars.rml` — full team-econ aggregation with overdrive/waste math, stall/excess blink via data-bound colors, reserve overlays + `mreserve:/ereserve:` messages and WG.*StorageReserve contract, worker-usage bar, detailed tooltips (chili color escapes dropped from Format) |
-| gui_chili_gesture_menu.lua | 814 | pending | |
-| gui_chili_cheats.lua | 973 | pending | |
+| gui_chili_gesture_menu.lua | 814 | n/a | no chili usage (raw GL marking menu, name is legacy only) |
+| gui_chili_cheats.lua | 973 | ported | gui_rmlui_cheats.lua + rmlui/cheats.rml |
 | gui_chili_endgamewindow.lua | 683 | ported | `gui_rmlui_endgamewindow.lua` + `rmlui/endgame_window.rml` — Awards/Statistics/APM tabs, award rows, APM rows, grouped bar chart for stats, exit-to-lobby; `WG.awardList` read and endgame caption/timer logic kept |
 | gui_savegame.lua | 603 | ported | `gui_rmlui_savegame.lua` + `rmlui/savegame.rml` — save/load window as one document with mode flag; `WG.SaveGame.CreateSaveWindow/CreateLoadWindow` contract, autosave GameFrame timer, `MatchmakerAutosaveRequired` handler and load/save/delete confirmations preserved; delete/overwrite confirm uses a built-in confirm overlay (WG.crude.MakeExitConfirmWindow is still stubbed in the epicmenu port); original's accidental-global `path` fixed |
 | gui_planetwars_info.lua | 630 | ported | `gui_rmlui_planetwars_info.lua` + `rmlui/planetwars_info.rml` — faction display, evac/teleport meter (progress, structure list with destroyed/evacuated/teleport-flash markers) and battle-instructions windows as one three-panel document; chili color-escape text replaced with data-bound rgba colors; GlobalCommandBar toggles kept; instructions color codes stripped for plain text |
 | gui_attrition_counter.lua | 648 | ported | `gui_rmlui_attrition_counter.lua` + `rmlui/attrition_counter.rml` — kill/loss tracking logic ported verbatim; manual chili x-position layout replaced by flex rows; tooltips as native `title` attributes; GlobalCommandBar toggle kept |
 | gui_chili_rogue_rewards.lua | 758 | ported | `gui_rmlui_rogue_rewards.lua` + `rmlui/rogue_rewards.rml` — reward category/option selection, galaxy map (positioned planet buttons), loadout sections with item grids, Start Battle flow; GetSpecialFont/chili fonts dropped, disabled/selected states are data-bound classes |
-| gui_chili_facpanel.lua | 1200 | pending | |
-| gui_chili_spectator_panels.lua | 1094 | pending | |
+| gui_chili_facpanel.lua | 1200 | ported | gui_rmlui_facpanel.lua + rmlui/facpanel.rml (drag-drop queue reordering dropped: chili mouse-geometry feature) |
+| gui_chili_spectator_panels.lua | 1094 | ported | gui_rmlui_spectator_panels.lua + rmlui/spectator_panels.rml (simplified: per-side income/storage summary; flash animation and win counters pending) |
 | gui_chili_chat2_1.lua | 1086 | pending | |
 | gui_chili_keyboardmenu.lua | 1307 | pending | |
 | gui_chili_minimap.lua | 1300 | pending | |
@@ -53,7 +53,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_chili_proconsole_test.lua | 1839 | n/a (dev test copy of proconsole) | |
 | gui_chili_share.lua | 1639 | pending | |
 | gui_chili_deluxeplayerlist.lua | 1688 | pending | |
-| gui_chili_commander_upgrade.lua | 1103 | pending | |
+| gui_chili_commander_upgrade.lua | 1103 | ported | gui_rmlui_commander_upgrade.lua + rmlui/commander_upgrade.rml (logic core: api_rmlui_commander_upgrade_core.lua, tested by tools/rmlui/test_commander_core.py) |
 | gui_chili_economy_panel2.lua | 1883 | ported | gui_rmlui_economy_panel2.lua + rmlui/economy_panel.rml (full ally-team aggregation, reserve bars, blink, warnings, extras; reuses the real ecopanels.lua/overdrive.lua headers with an escape-strip bridge; two dockable windows merged into one document; colorbar option approximated as bool) | |
 | gui_chili_core_selector.lua | 2064 | pending | |
 | gui_chili_integral_menu.lua | 2882 | pending | |
@@ -66,9 +66,9 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_lasso_terraform.lua | 2194 | n/a | only reads WG.Chili.Screen0 for hit-testing; works unchanged under RmlUi |
 | unit_dynamic_avoidance_ex.lua | 2168 | n/a | single chili comment/hit-test reference only |
 | mission_objectives.lua | 470 | ported | `gui_rmlui_mission_objectives.lua` + `rmlui/mission_objectives.rml` — objective list with status icons/camera-cycle click; WG.AddObjective/ModifyObjective/AddUnitOrPosToObjective/RemoveObjective and MissionObjectivesFromSynced contracts kept; fixed original UnitDestroyed removal bug (broken reverse loop + table.remove by value) |
-| mission_messagebox_ZK.lua | 684 | pending | |
+| mission_messagebox_ZK.lua | 684 | ported | gui_rmlui_mission_messagebox.lua + rmlui/mission_messagebox.rml (flash animation dropped; WG service API preserved) |
 | mission_galaxy_battle_handler.lua | 1070 | pending | |
-| nubtron.lua | 937 | pending | |
+| nubtron.lua | 937 | ported | gui_rmlui_nubtron.lua + rmlui/nubtron.rml (state machine core: api_rmlui_nubtron_core.lua, tested by tools/rmlui/test_nubtron_core.py; DrawWorld circles dropped) |
 | unit_clippy.lua | 509 | ported | `gui_rmlui_unit_clippy.lua` + `rmlui/unit_clippy.rml` — command/resource tip logic ported verbatim (cooldowns, expire, defense quota, overdrive-adjusted econ math); chili per-tip panels replaced with one transparent full-screen document of positioned tip elements; cartoon-bubbles option maps to a CSS class; uses clippy.lua globals for unit-kind tables |
 | tipdispenser.lua | 528 | ported | `gui_rmlui_tip_dispenser.lua` + `rmlui/tip_dispenser.rml` — contextual/weighted tip engine and unit-tip unlocking ported verbatim (uses tipconfig globals for unit-kind tables); chili color escapes in tip text are stripped for RmlUi plain text; dead sound-table code and commented-out early-game tips block dropped; close button sends `luaui disablewidget` |
 | gui_news_ticker.lua | 472 | ported | `gui_rmlui_news_ticker.lua` + `rmlui/news_ticker.rml` — event feed as data-bound scrolling labels; chili per-pixel label layout replaced with model x-positions; click-to-camera, sounds with timeout, resource excess/stall warnings kept; unused `ExportUtilities.lua` include dropped |
@@ -78,7 +78,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_highlight_unit_gl4.lua | 264 | n/a | only reads WG.Chili.Screen0 for hit-testing; works unchanged under RmlUi (Screen0 read is guarded) |
 | map_edge_barrier.lua | 257 | n/a | no chili usage (raw GL draw) |
 | map_edge_extension.lua | 612 | n/a | no chili usage (raw GL draw) |
-| map_draw_blocker.lua | 414 | pending | |
+| map_draw_blocker.lua | 414 | ported | gui_rmlui_draw_blocker.lua + rmlui/draw_blocker.rml (traffic window dropped: was disabled in original) |
 | map_external_grid.lua | 371 | n/a | no chili usage (raw GL draw) |
 | gui_unit_target_command_helper.lua | 261 | n/a | only reads WG.Chili.Screen0 for hit-testing; works unchanged under RmlUi |
 | gui_selection_modkeys.lua | 343 | n/a | only reads WG.Chili.Screen0.activeControl; works unchanged under RmlUi |

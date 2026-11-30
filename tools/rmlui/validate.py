@@ -333,9 +333,11 @@ local function make_env(cfg)
         GetGameSpeed = function() return 2, 0, false end,
         GetTeamList = function() return cfg.teamlist or {0, 1} end,
         GetTeamInfo = function(teamID, _)
-            local ally = teamID
+            local ally = (cfg.team_ally or {})[teamID]
+            if ally == nil then ally = teamID end
             local isAI = (cfg.ai_teams or {})[teamID] or false
-            return "Team" .. teamID, "Leader" .. teamID, teamID, isAI, false, ally, false
+            local isDead = (cfg.dead_teams or {})[teamID] or false
+            return "Team" .. teamID, (cfg.team_leaders or {})[teamID] or teamID, isDead, isAI, false, ally, false
         end,
         GetTeamColor = function() return 1, 0, 0, 1 end,
         GetTeamRulesParam = function(_, k) return (cfg.teamrules or {})[k] end,
@@ -392,9 +394,16 @@ local function make_env(cfg)
         end,
         ValidUnitID = function(unitID) return true end,
         GetActiveCommand = function() return 0 end,
-        GetSelectedUnits = function() return {} end,
+        GetSelectedUnits = function() return cfg.selected_units or {} end,
         GetTeamUnits = function(teamID) return (cfg.team_units or {})[teamID] or {} end,
         ScaledGetMouseState = function() return 960, 540 end,
+        GiveOrderToUnitArray = function(unitIDs, cmdID, params, options)
+            state.orders = state.orders or {}
+            for _, uid in ipairs(unitIDs) do
+                state.orders[#state.orders + 1] = {unitID = uid, cmdID = cmdID, params = params, options = options}
+            end
+            return true
+        end,
         GiveOrder = function(cmdID, params, options)
             state.orders = state.orders or {}
             state.orders[#state.orders + 1] = {cmdID = cmdID, params = params}
@@ -447,10 +456,20 @@ local function make_env(cfg)
         SendLuaRulesMsg = function(m) state.sent_messages[#state.sent_messages + 1] = m end,
         SendLuaMenuMsg = function(m) state.sent_menu_messages[#state.sent_menu_messages + 1] = m end,
         PlaySoundFile = noop,
+        GetAllUnits = function() return cfg.all_units or (cfg.team_units or {})[cfg.local_team_id or 0] or {} end,
+        GetUnitAllyTeam = function(unitID) return cfg.unit_ally or 0 end,
+        GetFactoryCommands = function(unitID, count)
+            return cfg.factory_commands or {}
+        end,
         PlaySoundStream = function(track, vol) state.played_streams = state.played_streams or {}; state.played_streams[#state.played_streams + 1] = track end,
         StopSoundStream = noop,
         PauseSoundStream = noop,
         GetSoundStreamTime = function() return cfg.stream_time or 5, cfg.stream_total or 200 end,
+        GetSelectedUnitsCount = function() return cfg.selected_count or 0 end,
+        ShareResources = function(teamID, kind)
+            state.shared = state.shared or {}
+            state.shared[#state.shared + 1] = { teamID = teamID, kind = kind }
+        end,
         GetCmdDescIndex = function() return 1 end,
         SetActiveCommand = noop,
         Reload = function(script) state.reload_script = script end,
@@ -513,7 +532,24 @@ local function make_env(cfg)
         customCommands = {},
         orderList = {},
         knownWidgets = {},
-        actionHandler = { AddAction = noop, RemoveAction = noop },
+        actionHandler = {
+            AddAction = function(_, name, fn, data, types)
+                state.actions = state.actions or {}
+                state.actions[name] = fn
+                return true
+            end,
+            RemoveAction = function(_, name)
+                if state.actions then state.actions[name] = nil end
+            end,
+        },
+        AddAction = function(_, name, fn, data, types)
+            state.actions = state.actions or {}
+            state.actions[name] = fn
+            return true
+        end,
+        RemoveAction = function(_, name)
+            if state.actions then state.actions[name] = nil end
+        end,
         GetViewSizes = function() return 1920, 1080 end,
         widgets = {},
     }
@@ -581,7 +617,11 @@ local function make_env(cfg)
     env._G = env
     env.GetInfo = function() return env.widget:GetInfo() end
     env.VFS.Include = function(path, _, _)
-        if (cfg.includes or {})[path] then return cfg.includes[path] end
+        local fixture = (cfg.includes or {})[path]
+        if fixture ~= nil then
+            if type(fixture) == 'table' then return fixture end
+            return fixture()
+        end
         local candidates = {path, 'LuaUI/' .. path, 'LuaRules/' .. path}
         for _, cpath in ipairs(candidates) do
             local fp = io.open(cpath, 'r')
@@ -648,6 +688,19 @@ def _to_lua_table(lua, obj):
 
 
 SCENARIO_CONFIG = {
+    'gui_rmlui_commander_upgrade': {
+        'unitrules': {
+            'comm_level': 2,
+            'comm_chassis': 1,
+            'comm_profileID': 0,
+            'tech_level': 1,
+            'comm_module_count': 2,
+            'comm_module_1': 101,
+            'comm_module_2': 102,
+        },
+        'selected_units': [1],
+    },
+
     'gui_rmlui_load_errors': {'unitdefs': {'unitdefs_failed_to_load': {}}},
     'gui_rmlui_inactivity_win': {'rules': {'inactivity_win': 0}},
     'gui_rmlui_rejoin_progress': {'gameframe': 100},
@@ -835,6 +888,43 @@ SCENARIO_CONFIG = {
     },
     'gui_rmlui_mission_objectives': {'file_exists': {'mission.lua': True}},
     'gui_rmlui_replay_controls': {'replay': True, 'replay_length': 300, 'gameframe': 0},
+    'gui_rmlui_crudeplayerlist': {
+        'teamlist': [0, 1],
+        'team_ally': {0: 0, 1: 0},
+        'selected_count': 2,
+    },
+    'gui_rmlui_spectator_panels': {
+        'rules': {
+            'allyteam_long_name_0': 'Team Alpha',
+            'allyteam_long_name_1': 'Team Bravo',
+        },
+        'game_seconds': 125,
+        'teamresources': {
+            'metal': {'curr': 500, 'stor': 2000, 'inco': 15},
+            'energy': {'curr': 900, 'stor': 3000, 'inco': 30},
+        },
+    },
+    'gui_rmlui_mission_messagebox': {
+        'file_exists': {'mission.lua': True},
+    },
+    'gui_rmlui_draw_blocker': {
+        'playerlist': [0, 1],
+    },
+    'gui_rmlui_facpanel': {
+        'teamlist': [0],
+        'team_units': {0: [300]},
+        'UnitDefs': {
+            300: {'id': 300, 'name': 'factorytank', 'humanName': 'Tank Plant', 'metalCost': 750,
+                  'isFactory': True, 'buildOptions': [301, 302], 'customParams': {}, 'tooltip': 'Produces tanks'},
+            301: {'id': 301, 'name': 'cortexmex', 'humanName': 'Metal Extractor', 'metalCost': 60, 'customParams': {}, 'tooltip': 'Extracts metal'},
+            302: {'id': 302, 'name': 'cortexsolar', 'humanName': 'Solar Collector', 'metalCost': 75, 'customParams': {}, 'tooltip': 'Makes energy'},
+        },
+        'build_queue': [{301: 2}, {302: 1}],
+        'build_progress': 0.5,
+        'building_id': 500,
+        'unit_health': 50,
+        'unitdefs_lookup': {500: 301},
+    },
     'gui_rmlui_facbar': {
         'teamlist': [0],
         'team_units': {0: [300]},
@@ -873,6 +963,25 @@ PRELOAD = {
 }
 
 SCENARIOS = {
+    'gui_rmlui_commander_upgrade': """
+        widget:Initialize()
+        local m = __state.models['zk_comm_upgrade']
+        assert(m, 'model not registered')
+        widget:CommandNotify(40001, {}, {})
+        assert(m.visible == true, 'CommandNotify should open window')
+        assert(#m.slots >= 1, 'slots not populated')
+        assert(m.replacements == nil or #m.replacements >= 0, 'replacements accessible')
+        m.select_slot(1)
+        assert(m.active_slot == 1, 'slot selection not tracked')
+        assert(#m.replacements >= 1, 'replacements not populated for slot')
+        m.accept()
+        assert(m.visible == false, 'accept should close window')
+        local order = __state.orders and __state.orders[#__state.orders]
+        assert(order and order.cmdID == 40001, 'upgrade order not sent: ' .. tostring(order and order.cmdID))
+        assert(order and order.params[1] == 2 and order.params[2] == 1, 'upgrade params wrong')
+        widget:Shutdown()
+        assert(__state.removed_models['zk_comm_upgrade'], 'model not removed')
+    """,
     'gui_rmlui_space_waster': """
         widget:Initialize()
         assert(__state.docs['LuaUI/Widgets/rmlui/space_waster.rml'].shown, 'document not shown')
@@ -1440,6 +1549,126 @@ SCENARIOS = {
         assert(__state.removed_models['zk_field_factory'], 'model not removed')
         assert(__state.docs['LuaUI/Widgets/rmlui/field_factory.rml'].closed, 'doc not closed')
     """,
+    'gui_rmlui_crudeplayerlist': """
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/crudeplayerlist.rml'].shown, 'playerlist not shown')
+        assert(__state.sent_commands[#__state.sent_commands] == 'info 0', 'info 0 not sent')
+        local m = __state.models['zk_crude_playerlist']
+
+        widget:Update(2)
+        assert(#m.entries == 2, 'expected 2 team entries, got ' .. tostring(#m.entries))
+        assert(m.entries[1].is_me == true, 'own team should sort first')
+        assert(m.entries[1].teamID == 0, 'own team should be team 0')
+        assert(m.entries[1].allyteam_num == 1, 'allyteam number wrong')
+        assert(m.entries[1].name == 'Player0', 'own name wrong: ' .. tostring(m.entries[1].name))
+        assert(m.entries[1].share_visible == false, 'own team should not offer share')
+        assert(m.entries[2].share_visible == true, 'allied teammate should offer share')
+        assert(m.entries[2].color == m.entries[1].color, 'same allyteam should share ally color')
+        assert(tostring(m.entries[2].ping_color):find('rgb'), 'ping color missing')
+
+        m.share(1)
+        local shared = __state.shared and __state.shared[#__state.shared]
+        assert(shared and shared.teamID == 1 and shared.kind == 'units', 'units not shared')
+
+        m.share(nil)
+        widget:Shutdown()
+        assert(__state.removed_models['zk_crude_playerlist'], 'model not removed')
+        assert(__state.docs['LuaUI/Widgets/rmlui/crudeplayerlist.rml'].closed, 'doc not closed')
+    """,
+    'gui_rmlui_spectator_panels': """
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/spectator_panels.rml'].shown, 'spec panels not shown')
+        local m = __state.models['zk_spec_panels']
+        assert(m.visible == false, 'should start hidden')
+        widget:GameFrame(1)
+        assert(m.visible == true, 'panels should show once allyteams detected')
+        assert(m.time_text == '02:05', 'clock wrong: ' .. tostring(m.time_text))
+        assert(m.left_name == 'Team Alpha', 'left name wrong: ' .. tostring(m.left_name))
+        assert(m.right_name == 'Team Bravo', 'right name wrong: ' .. tostring(m.right_name))
+        assert(tostring(m.left_income):find('15'), 'metal income wrong: ' .. tostring(m.left_income))
+        assert(tostring(m.right_income):find('30'), 'energy income wrong: ' .. tostring(m.right_income))
+        widget:Shutdown()
+        assert(__state.removed_models['zk_spec_panels'], 'model not removed')
+        assert(__state.docs['LuaUI/Widgets/rmlui/spectator_panels.rml'].closed, 'doc not closed')
+    """,
+    'gui_rmlui_mission_messagebox': """
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/mission_messagebox.rml'].shown, 'msgbox doc not shown')
+        local m = __state.models['zk_mission_msgs']
+        assert(__state.globals['MissionPersistentMessagesFromSynced'], 'synced bridge not registered')
+
+        WG.AddConvo('Hello commander', 14, 'LuaUI/Images/advisor2.jpg', nil, 150)
+        assert(m.convo_visible == true, 'convo should show')
+        assert(m.convo_text == 'Hello commander', 'convo text wrong: ' .. tostring(m.convo_text))
+        widget:GameFrame(200)
+        assert(m.convo_visible == false, 'convo should expire')
+
+        WG.ShowPersistentMessageBox('objective one', 320, 100, 12, nil)
+        assert(m.persistent_visible == true, 'persistent should show')
+        assert(m.persistent_text == 'objective one', 'persistent text wrong')
+        WG.ShowPersistentMessageBox('objective two', 320, 100, 12, nil)
+        assert(m.has_prev == true, 'second msg should enable prev')
+        assert(m.has_next == false, 'last msg should disable next')
+        m.show_prev()
+        assert(m.has_next == true, 'after prev, next should enable')
+        assert(m.persistent_text == 'objective one', 'prev should show first msg')
+
+        WG.HidePersistentMessageBox()
+        assert(m.persistent_visible == false, 'hide should clear persistent')
+
+        widget:Shutdown()
+        assert(WG.ShowPersistentMessageBox == nil, 'WG service not cleaned up')
+        assert(__state.removed_models['zk_mission_msgs'], 'model not removed')
+    """,
+    'gui_rmlui_draw_blocker': """
+        widget:Initialize()
+        assert(not __state.docs['LuaUI/Widgets/rmlui/draw_blocker.rml'].shown, 'gui should start hidden')
+        assert(widget:MapDrawCmd(0, 'point', 1, 2, 3) ~= true, 'should start unblocked')
+        for i = 1, 60 do widget:MapDrawCmd(0, 'point', 1, 2, 3) end
+        widget:Update(2)
+        assert(widget:MapDrawCmd(0, 'point', 1, 2, 3) == true, 'spamming should block the player')
+        local toggle = __state.actions['mapdrawgui']
+        assert(toggle, 'mapdrawgui action not registered')
+        toggle()
+        assert(__state.docs['LuaUI/Widgets/rmlui/draw_blocker.rml'].shown, 'gui should show')
+        local m = __state.models['zk_draw_blocker']
+        assert(#m.rows >= 1, 'rows not populated')
+        assert(tostring(m.rows[1].name) == 'Player0', 'row name wrong: ' .. tostring(m.rows[1].name))
+        toggle()
+        assert(__state.docs['LuaUI/Widgets/rmlui/draw_blocker.rml'].hidden, 'gui should hide')
+        widget:Shutdown()
+        assert(__state.removed_models['zk_draw_blocker'], 'model not removed')
+    """,
+    'gui_rmlui_facpanel': """
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/facpanel.rml'].shown, 'facpanel not shown')
+        local m = __state.models['zk_facpanel']
+        assert(#m.rows == 1, 'expected 1 fac row, got ' .. tostring(#m.rows))
+        local row = m.rows[1]
+        assert(row.is_separator == false, 'first row should not be a separator')
+        assert(row.icon == '#300', 'fac icon wrong: ' .. tostring(row.icon))
+        assert(row.show_q == true, 'queue row should show when unselected')
+        assert(#row.buttons == 2, 'expected 2 build options')
+        assert(row.buttons[1].count == '2', 'queue count wrong: ' .. tostring(row.buttons[1].count))
+        assert(#row.qbuttons == 2, 'expected 2 queue buttons')
+        assert(row.eta_text ~= nil, 'eta text missing')
+
+        widget:SelectionChanged({300})
+        assert(m.rows[1].show_bo == true, 'selection should show build options')
+        assert(m.rows[1].selected == true, 'selected flag missing')
+
+        m.click_build(1, 1)
+        local order = __state.orders and __state.orders[#__state.orders]
+        assert(order and order.unitID == 300 and order.cmdID == -301, 'build order not sent: ' .. tostring(order and order.cmdID))
+
+        m.click_clear(1)
+        widget:UnitDestroyed(300, 300, 0)
+        assert(#m.rows == 0, 'factory not removed')
+
+        widget:Shutdown()
+        assert(__state.removed_models['zk_facpanel'], 'model not removed')
+        assert(__state.docs['LuaUI/Widgets/rmlui/facpanel.rml'].closed, 'doc not closed')
+    """,
     'gui_rmlui_facbar': """
         widget:Initialize()
         assert(__state.docs['LuaUI/Widgets/rmlui/facbar.rml'].shown, 'facbar not shown')
@@ -1629,6 +1858,24 @@ def runtime_checks(widget_files):
         base = os.path.basename(path)[:-4]
         src = open(path, encoding='utf-8', errors='replace').read()
         cfg = SCENARIO_CONFIG.get(base, {})
+        if base == 'gui_rmlui_commander_upgrade':
+            def comm_defs_fixture():
+                moduleDefs = _to_lua_table(lua, [
+                    {'slotType': 'basic_weapon', 'cost': 100, 'humanName': 'Laser', 'image': 'laser.png'},
+                    {'slotType': 'basic_weapon', 'cost': 150, 'humanName': 'Rifle', 'image': 'rifle.png'},
+                ])
+                chassisDefs = _to_lua_table(lua, [
+                    {'maxNormalLevel': 4, 'levelDefs': {
+                        3: {'upgradeSlots': [
+                            {'slotAllows': {'basic_weapon': True}, 'defaultModule': 1},
+                        ], 'morphBaseCost': 500, 'morphBuildPower': 10},
+                    }},
+                ])
+                upgradeUtilities = _to_lua_table(lua, {})
+                return moduleDefs, chassisDefs, upgradeUtilities, 20
+            cfg = dict(cfg)
+            cfg['includes'] = dict(cfg.get('includes') or {})
+            cfg['includes']['LuaRules/Configs/dynamic_comm_defs.lua'] = comm_defs_fixture
         env, state = harness.make_env(_to_lua_table(lua, cfg))
         try:
             pre = PRELOAD.get(base)
