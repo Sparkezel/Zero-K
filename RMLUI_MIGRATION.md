@@ -56,8 +56,8 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_chili_commander_upgrade.lua | 1103 | ported | gui_rmlui_commander_upgrade.lua + rmlui/commander_upgrade.rml (logic core: api_rmlui_commander_upgrade_core.lua, tested by tools/rmlui/test_commander_core.py) |
 | gui_chili_economy_panel2.lua | 1883 | ported | gui_rmlui_economy_panel2.lua + rmlui/economy_panel.rml (full ally-team aggregation, reserve bars, blink, warnings, extras; reuses the real ecopanels.lua/overdrive.lua headers with an escape-strip bridge; two dockable windows merged into one document; colorbar option approximated as bool) | |
 | gui_chili_core_selector.lua | 2064 | pending | |
-| gui_chili_integral_menu.lua | 2882 | pending | |
-| gui_chili_selections_and_cursortip.lua | 3172 | pending | |
+| gui_chili_integral_menu.lua | 2882 | CRITICAL STEP STONE - pending | core extracted (api_rmlui_integral_menu_core.lua); widget UI (factory queues, tab pages, hotkey map) needs its own dedicated session. Must be in-game verified separately before flipping enabled=true. |
+| gui_chili_selections_and_cursortip.lua | 3172 | CRITICAL STEP STONE - pending | selection window + cursor tooltip; needs its own dedicated session. Must be in-game verified separately before flipping enabled=true. |
 | gui_epicmenu.lua | 3584 | partial | gui_rmlui_epicmenu.lua + rmlui/epicmenu.rml (shell + options registry + WG.crude service API + bool/number/list/button editing; deferred: keybind capture UI, search, flags, help, widget list, main-panel button grid, exit-confirm window, i18n, skins) | |
 | gui_contextmenu.lua | 2329 | pending | |
 | cmd_field_factory.lua | 309 | ported | `gui_rmlui_field_factory.lua` + `rmlui/field_factory.rml` — mouse-anchored blueprint-copy selector; grid layout via percentage-positioned data-bound buttons with build icons/costs/cancel; stunned-factory warning kept; outside-click close via window-rect check (no chili Screen0.IsAbove) |
