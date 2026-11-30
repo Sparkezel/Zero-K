@@ -32,14 +32,14 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_chili_chicken.lua | 558 | ported | gui_rmlui_chicken.lua + rmlui/chicken.rml (rules polling, anger/aggression colors, wave messages as data-bound overlay; gl wave-text animation replaced by document overlay) | |
 | gui_chili_global_commands.lua | 555 | ported | gui_rmlui_global_commands.lua + rmlui/global_commands.rml (WG.GlobalCommandBar.AddCommand kept; team-color combobox approximated as a cycle button; epicmenu meta-click kept via data-click meta dispatch) | |
 | gui_chili_chatbubbles.lua | 649 | ported | gui_rmlui_chatbubbles.lua + rmlui/chatbubbles.rml |
-| gui_chili_endgraph.lua | 771 | pending | |
+| gui_chili_endgraph.lua | 771 | deferred | stats-graph line rendering uses chili DrawControl/gl.BeginEnd; the EndGame Window port (gui_rmlui_endgamewindow) renders the selected stat as a grouped bar chart instead. Full line-graph port blocked on a canvas/polyline equivalent in Recoil's RmlUi bindings — revisit after in-game verification |
 | gui_chili_facbar.lua | 741 | pending | |
 | gui_chili_crudeplayerlist.lua | 750 | pending | |
 | gui_chili_crudeplayerlist_old.lua | 992 | n/a (legacy copy, delete with chili) | |
 | gui_chili_resource_bars.lua | 786 | pending | |
 | gui_chili_gesture_menu.lua | 814 | pending | |
 | gui_chili_cheats.lua | 973 | pending | |
-| gui_chili_endgamewindow.lua | 683 | pending (needs gui_chili_endgraph stats contract ported first: WG.MakeStatsPanel/WG.AddPlayerStatsToPanel pass chili panels between widgets) | |
+| gui_chili_endgamewindow.lua | 683 | ported | `gui_rmlui_endgamewindow.lua` + `rmlui/endgame_window.rml` — Awards/Statistics/APM tabs, award rows, APM rows, grouped bar chart for stats, exit-to-lobby; `WG.awardList` read and endgame caption/timer logic kept |
 | gui_savegame.lua | 603 | ported | `gui_rmlui_savegame.lua` + `rmlui/savegame.rml` — save/load window as one document with mode flag; `WG.SaveGame.CreateSaveWindow/CreateLoadWindow` contract, autosave GameFrame timer, `MatchmakerAutosaveRequired` handler and load/save/delete confirmations preserved; delete/overwrite confirm uses a built-in confirm overlay (WG.crude.MakeExitConfirmWindow is still stubbed in the epicmenu port); original's accidental-global `path` fixed |
 | gui_planetwars_info.lua | 630 | ported | `gui_rmlui_planetwars_info.lua` + `rmlui/planetwars_info.rml` — faction display, evac/teleport meter (progress, structure list with destroyed/evacuated/teleport-flash markers) and battle-instructions windows as one three-panel document; chili color-escape text replaced with data-bound rgba colors; GlobalCommandBar toggles kept; instructions color codes stripped for plain text |
 | gui_attrition_counter.lua | 648 | ported | `gui_rmlui_attrition_counter.lua` + `rmlui/attrition_counter.rml` — kill/loss tracking logic ported verbatim; manual chili x-position layout replaced by flex rows; tooltips as native `title` attributes; GlobalCommandBar toggle kept |
