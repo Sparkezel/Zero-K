@@ -29,7 +29,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_chili_display_keys.lua | 421 | ported | gui_rmlui_display_keys.lua + rmlui/display_keys.rml |
 | gui_pauseScreen.lua | 425 | pending | |
 | gui_replay_controls.lua | 431 | pending | |
-| gui_chili_chicken.lua | 558 | pending | |
+| gui_chili_chicken.lua | 558 | ported | gui_rmlui_chicken.lua + rmlui/chicken.rml (rules polling, anger/aggression colors, wave messages as data-bound overlay; gl wave-text animation replaced by document overlay) | |
 | gui_chili_global_commands.lua | 555 | ported | gui_rmlui_global_commands.lua + rmlui/global_commands.rml (WG.GlobalCommandBar.AddCommand kept; team-color combobox approximated as a cycle button; epicmenu meta-click kept via data-click meta dispatch) | |
 | gui_chili_chatbubbles.lua | 649 | ported | gui_rmlui_chatbubbles.lua + rmlui/chatbubbles.rml |
 | gui_chili_endgraph.lua | 771 | pending | |
@@ -39,7 +39,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_chili_resource_bars.lua | 786 | pending | |
 | gui_chili_gesture_menu.lua | 814 | pending | |
 | gui_chili_cheats.lua | 973 | pending | |
-| gui_chili_endgamewindow.lua | 683 | pending | |
+| gui_chili_endgamewindow.lua | 683 | pending (needs gui_chili_endgraph stats contract ported first: WG.MakeStatsPanel/WG.AddPlayerStatsToPanel pass chili panels between widgets) | |
 | gui_savegame.lua | 603 | pending | |
 | gui_planetwars_info.lua | 630 | pending | |
 | gui_attrition_counter.lua | 648 | pending | |
