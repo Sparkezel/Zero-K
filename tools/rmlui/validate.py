@@ -436,6 +436,10 @@ local function make_env(cfg)
         SendLuaRulesMsg = function(m) state.sent_messages[#state.sent_messages + 1] = m end,
         SendLuaMenuMsg = function(m) state.sent_menu_messages[#state.sent_menu_messages + 1] = m end,
         PlaySoundFile = noop,
+        PlaySoundStream = function(track, vol) state.played_streams = state.played_streams or {}; state.played_streams[#state.played_streams + 1] = track end,
+        StopSoundStream = noop,
+        PauseSoundStream = noop,
+        GetSoundStreamTime = function() return cfg.stream_time or 5, cfg.stream_total or 200 end,
         GetCmdDescIndex = function() return 1 end,
         SetActiveCommand = noop,
         Reload = function(script) state.reload_script = script end,
@@ -448,6 +452,7 @@ local function make_env(cfg)
     local vfs = {
         Include = function(path) return (cfg.includes or {})[path] or callable_empty end,
         DirList = function(path, filter) return cfg.dirlist or {} end,
+        SubDirs = function(path, pattern, mode, flag) return cfg.subdirs or {} end,
         FileExists = function(p) return ((cfg.file_exists or {})[p]) or false end,
         RAW = 0, ZIP = 4, DEF_MODE = 0,
     }
@@ -815,6 +820,11 @@ SCENARIO_CONFIG = {
     },
     'gui_rmlui_mission_objectives': {'file_exists': {'mission.lua': True}},
     'gui_rmlui_replay_controls': {'replay': True, 'replay_length': 300, 'gameframe': 0},
+    'gui_rmlui_music_player': {
+        'subdirs': ['sounds/music/d700/peace/'],
+        'dirlist': ['sounds/music/d700/peace/song1.ogg'],
+        'gameframe': 0,
+    },
     'gui_rmlui_resource_bars': {
         'teamlist': [0],
         'rules': {
@@ -1402,6 +1412,29 @@ SCENARIOS = {
         widget:Shutdown()
         assert(__state.removed_models['zk_field_factory'], 'model not removed')
         assert(__state.docs['LuaUI/Widgets/rmlui/field_factory.rml'].closed, 'doc not closed')
+    """,
+    'gui_rmlui_music_player': """
+        widget:Initialize()
+        assert(WG.Music and WG.Music.StartTrack and WG.Music.PlayGameOverMusic, 'WG.Music service missing')
+        local m = __state.models['zk_music_player']
+        widget:Update(0.05)
+        assert(m.progress_text ~= '', 'progress text empty')
+
+        WG.Music.StartTrack('custom_track.ogg')
+        assert(m.track_name == 'custom_track.ogg', 'track name not updated: ' .. tostring(m.track_name))
+        assert(#__state.played_streams >= 1, 'stream not played')
+
+        widget:GameOver()
+        assert(m.track_name == 'sounds/music/d700/peace/song1.ogg', 'victory track not played: ' .. tostring(m.track_name))
+        assert(WG.Music.GetMusicType() == 'victory', 'music type wrong: ' .. tostring(WG.Music.GetMusicType()))
+
+        options.show_music.value = true
+        options.show_music.OnChange(options.show_music)
+        assert(m.panel_visible == true, 'panel did not show')
+
+        widget:Shutdown()
+        assert(WG.Music == nil, 'WG.Music not cleared')
+        assert(__state.removed_models['zk_music_player'], 'model not removed')
     """,
     'gui_rmlui_replay_controls': """
         widget:Initialize()

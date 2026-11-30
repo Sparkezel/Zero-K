@@ -73,7 +73,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | tipdispenser.lua | 528 | ported | `gui_rmlui_tip_dispenser.lua` + `rmlui/tip_dispenser.rml` — contextual/weighted tip engine and unit-tip unlocking ported verbatim (uses tipconfig globals for unit-kind tables); chili color escapes in tip text are stripped for RmlUi plain text; dead sound-table code and commented-out early-game tips block dropped; close button sends `luaui disablewidget` |
 | gui_news_ticker.lua | 472 | ported | `gui_rmlui_news_ticker.lua` + `rmlui/news_ticker.rml` — event feed as data-bound scrolling labels; chili per-pixel label layout replaced with model x-positions; click-to-camera, sounds with timeout, resource excess/stall warnings kept; unused `ExportUtilities.lua` include dropped |
 | gui_hud_presets.lua | 1598 | pending | |
-| snd_music2.lua | 710 | pending | |
+| snd_music2.lua | 710 | ported | `gui_rmlui_music_player.lua` + `rmlui/music_player.rml` — full combat-music state machine (war/peace thresholds, dethklok ring buffer, briefing/looping/victory/defeat tracks, album selection + reload continuation) verbatim; track-name panel is a data-bound document; WG.Music service contract kept; fixed Lua 5.5 float randomseed |
 | camera_replaycam.lua | 1717 | pending | |
 | gui_highlight_unit_gl4.lua | 264 | n/a | only reads WG.Chili.Screen0 for hit-testing; works unchanged under RmlUi (Screen0 read is guarded) |
 | map_edge_barrier.lua | 257 | n/a | no chili usage (raw GL draw) |
