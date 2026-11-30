@@ -382,6 +382,7 @@ local function make_env(cfg)
         Utilities = {
             GetHumanName = function(def) return (def and def.humanName) or 'UnknownUnit' end,
             GetUnitCost = function(unitID, unitDefID) return cfg.unit_cost or 100 end,
+            GetEngineVersion = function() return 'mock' end,
             GetDescription = function() return 'mock description' end,
             getMovetype = function() return 2 end,
             TableEcho = noop,
@@ -409,7 +410,8 @@ local function make_env(cfg)
         PlaySoundFile = noop,
         GetCmdDescIndex = function() return 1 end,
         SetActiveCommand = noop,
-        Reload = noop,
+        Reload = function(script) state.reload_script = script end,
+        CreateDir = noop,
         GetMenuName = function() return "" end,
         SetLogSectionFilterLevel = noop,
     }
@@ -417,7 +419,7 @@ local function make_env(cfg)
     local callable_empty = setmetatable({}, { __call = function() return {} end })
     local vfs = {
         Include = function(path) return (cfg.includes or {})[path] or callable_empty end,
-        DirList = function() return {} end,
+        DirList = function(path, filter) return cfg.dirlist or {} end,
         FileExists = function(p) return ((cfg.file_exists or {})[p]) or false end,
         RAW = 0, ZIP = 4, DEF_MODE = 0,
     }
@@ -484,7 +486,7 @@ local function make_env(cfg)
         RmlUi = rmlui,
         Script = { GetName = function() return "LuaUI" end, IsEngineMinVersion = function() return false end },
         LUAUI_DIRNAME = "LuaUI/",
-        Game = { gameSpeed = 30, modDesc = "", version = "mock" },
+        Game = { gameSpeed = 30, modDesc = "", version = "mock", gameName = "Zero-K", gameVersion = "1.0", gameID = "mockid", mapName = "SmallDivide" },
         CMD = { SET_FERRY = 31459, RETREAT_ZONE = 31460, ATTACK = 21 },
         CMDTYPE = { ICON_MAP = 10 },
         LOG = { ERROR = 2, WARNING = 1, INFO = 0 },
@@ -739,6 +741,16 @@ SCENARIO_CONFIG = {
             'metal': {'curr': 19000, 'stor': 20000, 'pull': 8, 'inco': 15, 'expe': 7, 'shar': 0, 'sent': 0, 'reci': 1},
             'energy': {'curr': 19000, 'stor': 20000, 'pull': 25, 'inco': 40, 'expe': 20, 'shar': 0, 'sent': 0, 'reci': 2},
         },
+    },
+    'gui_rmlui_savegame': {
+        'file_exists': {'Saves/save_test.lua': True, 'Saves/save_test.ssf': True},
+        'dirlist': ['Saves/save_test.lua'],
+        'includes': {'Saves/save_test.lua': {
+            'description': 'test save', 'gameName': 'Zero-K', 'gameVersion': '1.0', 'map': 'SmallDivide',
+            'totalGameframe': 9000,
+            'date': {'day': 1, 'month': 1, 'year': 2026, 'hour': 12, 'min': 0, 'sec': 0},
+            'playerName': 'Player0',
+        }},
     },
 }
 
@@ -1193,6 +1205,60 @@ SCENARIOS = {
         widget:Shutdown()
         assert(__state.removed_models['zk_unit_clippy'], 'model not removed')
         assert(__state.docs['LuaUI/Widgets/rmlui/unit_clippy.rml'].closed, 'doc not closed')
+    """,
+    'gui_rmlui_savegame': """
+        widget:Initialize()
+        assert(WG.SaveGame and WG.SaveGame.CreateSaveWindow, 'WG.SaveGame not published')
+        assert(not __state.docs['LuaUI/Widgets/rmlui/savegame.rml'].shown, 'window should start hidden')
+
+        WG.SaveGame.CreateSaveWindow()
+        local m = __state.models['zk_savegame']
+        assert(m.visible == true, 'save window not visible')
+        assert(m.save_mode == true, 'should be save mode')
+        assert(#m.saves == 1, 'expected 1 save, got ' .. tostring(#m.saves))
+        assert(m.saves[1].filename == 'save_test', 'save name mismatch: ' .. tostring(m.saves[1].filename))
+        assert(tostring(m.saves[1].desc):find('test save'), 'desc missing')
+
+        m.filename = 'save_test'
+        m.click_save()
+        assert(m.confirm_visible == true, 'overwrite confirm not shown')
+        m.confirm_yes()
+        local found = false
+        for _, c in ipairs(__state.sent_commands) do
+            if c == 'save save_test -y' then found = true end
+        end
+        assert(found, 'overwrite save command not sent')
+        assert(m.visible == false, 'window should close after save')
+
+        WG.SaveGame.CreateLoadWindow()
+        assert(m.load_mode == true, 'should be load mode')
+        m.click_entry('save_test')
+        assert(m.confirm_visible == true, 'load confirm not shown')
+        m.confirm_yes()
+        local found = false
+        for _, msg in ipairs(__state.sent_menu_messages) do
+            if msg == 'loadFilename save_test' then found = true end
+        end
+        assert(found, 'load message not sent')
+
+        widget:RecvLuaMsg('MatchmakerAutosaveRequired', 0)
+        found = false
+        for _, msg in ipairs(__state.sent_menu_messages) do
+            if msg == 'autosaveComplete_SaveMM00000' then found = true end
+        end
+        assert(found, 'matchmaker autosave not completed: ' .. tostring(__state.sent_menu_messages[1] or ''))
+
+        options.enableautosave.value = true
+        widget:GameFrame(18000)
+        found = false
+        for _, c in ipairs(__state.sent_commands) do
+            if c == 'save autosave -y' then found = true end
+        end
+        assert(found, 'autosave command not sent')
+
+        widget:Shutdown()
+        assert(__state.removed_models['zk_savegame'], 'model not removed')
+        assert(__state.docs['LuaUI/Widgets/rmlui/savegame.rml'].closed, 'doc not closed')
     """,
 }
 
