@@ -69,8 +69,8 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | mission_messagebox_ZK.lua | 684 | pending | |
 | mission_galaxy_battle_handler.lua | 1070 | pending | |
 | nubtron.lua | 937 | pending | |
-| tipdispenser.lua | 528 | pending | |
 | unit_clippy.lua | 509 | pending | |
+| tipdispenser.lua | 528 | ported | `gui_rmlui_tip_dispenser.lua` + `rmlui/tip_dispenser.rml` — contextual/weighted tip engine and unit-tip unlocking ported verbatim (uses tipconfig globals for unit-kind tables); chili color escapes in tip text are stripped for RmlUi plain text; dead sound-table code and commented-out early-game tips block dropped; close button sends `luaui disablewidget` |
 | gui_news_ticker.lua | 472 | ported | `gui_rmlui_news_ticker.lua` + `rmlui/news_ticker.rml` — event feed as data-bound scrolling labels; chili per-pixel label layout replaced with model x-positions; click-to-camera, sounds with timeout, resource excess/stall warnings kept; unused `ExportUtilities.lua` include dropped |
 | gui_hud_presets.lua | 1598 | pending | |
 | snd_music2.lua | 710 | pending | |

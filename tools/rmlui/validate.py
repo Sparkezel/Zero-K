@@ -320,6 +320,7 @@ local function make_env(cfg)
         GetMyAllyTeamID = function() return 0 end,
         GetLocalAllyTeamID = function() return 0 end,
         GetLocalPlayerID = function() return 0 end,
+        GetMyPlayerID = function() return 0 end,
         GetMyTeamID = function() return 0 end,
         GetGaiaTeamID = function() return 9 end,
         GetDrawFrame = function() return 1000 end,
@@ -349,6 +350,12 @@ local function make_env(cfg)
         GetUnitTeam = function(unitID) return cfg.unit_team or 0 end,
         IsUnitInView = function(unitID) return cfg.in_view or false end,
         AreTeamsAllied = function(a, b) return a == b end,
+        GetTeamUnitsByDefs = function(teamID, defs) return (cfg.team_units or {})[teamID] or {} end,
+        GetTeamUnitCount = function(teamID)
+            local units = (cfg.team_units or {})[teamID] or {}
+            return #units
+        end,
+        IsUnitSelected = function(unitID) return cfg.unit_selected or false end,
         GetPlayerInfo = function(pid, _)
             return "Player" .. tostring(pid), true, false, pid, 0, 0, 0, "XX", 0, {}
         end,
@@ -693,6 +700,17 @@ SCENARIO_CONFIG = {
             'metal': {'curr': 19000, 'stor': 20000, 'pull': 8, 'inco': 15, 'expe': 7, 'shar': 0, 'sent': 0, 'reci': 1},
             'energy': {'curr': 19000, 'stor': 20000, 'pull': 25, 'inco': 40, 'expe': 20, 'shar': 0, 'sent': 0, 'reci': 2},
         },
+    },
+    'gui_rmlui_tip_dispenser': {
+        'teamlist': [0, 1],
+        'team_units': {0: [11, 12, 13, 14, 15]},
+        'UnitDefs': {
+            11: {'id': 11, 'name': 'shieldscout', 'customParams': {}},
+            12: {'id': 12, 'name': 'armcom1', 'customParams': {'commtype': 1}},
+            13: {'id': 13, 'name': 'staticheavyarty', 'metalCost': 900, 'customParams': {}},
+            20: {'id': 20, 'name': 'fighterbomber', 'canFly': True, 'customParams': {}},
+        },
+        'game_seconds': 100,
     },
 }
 
@@ -1094,6 +1112,36 @@ SCENARIOS = {
         widget:Shutdown()
         assert(__state.removed_models['zk_news_ticker'], 'model not removed')
         assert(__state.docs['LuaUI/Widgets/rmlui/news_ticker.rml'].closed, 'doc not closed')
+    """,
+    'gui_rmlui_tip_dispenser': """
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/tip_dispenser.rml'].shown, 'tip window not shown')
+        local m = __state.models['zk_tip_dispenser']
+        assert(m.tip_text ~= '', 'no initial tip')
+
+        widget:UnitCreated(11, 11, 0)
+        widget:Update(9)
+        assert(m.tip_text ~= '', 'no regenerated tip')
+
+        superweapon = {[13] = true}
+        widget:UnitCommand(13, 13, 0, -13, {}, {})
+        assert(tostring(m.tip_text):find('Superweapons'), 'superweapon tip not shown: ' .. tostring(m.tip_text))
+        assert(not tostring(m.tip_text):find('<name>'), 'name placeholder not substituted')
+
+        widget:UnitEnteredLos(20, 1)
+        assert(tostring(m.tip_text):find('Enemy aircraft spotted'), 'air spotted tip not shown')
+        assert(string.byte(m.tip_text, 1) ~= 255, 'color escape leaked into tip text')
+
+        m.close()
+        local found = false
+        for _, c in ipairs(__state.sent_commands) do
+            if c == 'luaui disablewidget RmlUi Automatic Tip Dispenser' then found = true end
+        end
+        assert(found, 'close command not sent')
+
+        widget:Shutdown()
+        assert(__state.removed_models['zk_tip_dispenser'], 'model not removed')
+        assert(__state.docs['LuaUI/Widgets/rmlui/tip_dispenser.rml'].closed, 'doc not closed')
     """,
 }
 
