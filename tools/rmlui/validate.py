@@ -876,6 +876,17 @@ SCENARIO_CONFIG = {
         'team_ally': {0: 0, 1: 0},
         'selected_count': 2,
     },
+    'gui_rmlui_spectator_panels': {
+        'rules': {
+            'allyteam_long_name_0': 'Team Alpha',
+            'allyteam_long_name_1': 'Team Bravo',
+        },
+        'game_seconds': 125,
+        'teamresources': {
+            'metal': {'curr': 500, 'stor': 2000, 'inco': 15},
+            'energy': {'curr': 900, 'stor': 3000, 'inco': 30},
+        },
+    },
     'gui_rmlui_facpanel': {
         'teamlist': [0],
         'team_units': {0: [300]},
@@ -1540,6 +1551,22 @@ SCENARIOS = {
         widget:Shutdown()
         assert(__state.removed_models['zk_crude_playerlist'], 'model not removed')
         assert(__state.docs['LuaUI/Widgets/rmlui/crudeplayerlist.rml'].closed, 'doc not closed')
+    """,
+    'gui_rmlui_spectator_panels': """
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/spectator_panels.rml'].shown, 'spec panels not shown')
+        local m = __state.models['zk_spec_panels']
+        assert(m.visible == false, 'should start hidden')
+        widget:GameFrame(1)
+        assert(m.visible == true, 'panels should show once allyteams detected')
+        assert(m.time_text == '02:05', 'clock wrong: ' .. tostring(m.time_text))
+        assert(m.left_name == 'Team Alpha', 'left name wrong: ' .. tostring(m.left_name))
+        assert(m.right_name == 'Team Bravo', 'right name wrong: ' .. tostring(m.right_name))
+        assert(tostring(m.left_income):find('15'), 'metal income wrong: ' .. tostring(m.left_income))
+        assert(tostring(m.right_income):find('30'), 'energy income wrong: ' .. tostring(m.right_income))
+        widget:Shutdown()
+        assert(__state.removed_models['zk_spec_panels'], 'model not removed')
+        assert(__state.docs['LuaUI/Widgets/rmlui/spectator_panels.rml'].closed, 'doc not closed')
     """,
     'gui_rmlui_facpanel': """
         widget:Initialize()
