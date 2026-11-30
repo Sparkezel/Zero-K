@@ -333,9 +333,11 @@ local function make_env(cfg)
         GetGameSpeed = function() return 2, 0, false end,
         GetTeamList = function() return cfg.teamlist or {0, 1} end,
         GetTeamInfo = function(teamID, _)
-            local ally = teamID
+            local ally = (cfg.team_ally or {})[teamID]
+            if ally == nil then ally = teamID end
             local isAI = (cfg.ai_teams or {})[teamID] or false
-            return "Team" .. teamID, "Leader" .. teamID, teamID, isAI, false, ally, false
+            local isDead = (cfg.dead_teams or {})[teamID] or false
+            return "Team" .. teamID, (cfg.team_leaders or {})[teamID] or teamID, isDead, isAI, false, ally, false
         end,
         GetTeamColor = function() return 1, 0, 0, 1 end,
         GetTeamRulesParam = function(_, k) return (cfg.teamrules or {})[k] end,
@@ -451,6 +453,11 @@ local function make_env(cfg)
         StopSoundStream = noop,
         PauseSoundStream = noop,
         GetSoundStreamTime = function() return cfg.stream_time or 5, cfg.stream_total or 200 end,
+        GetSelectedUnitsCount = function() return cfg.selected_count or 0 end,
+        ShareResources = function(teamID, kind)
+            state.shared = state.shared or {}
+            state.shared[#state.shared + 1] = { teamID = teamID, kind = kind }
+        end,
         GetCmdDescIndex = function() return 1 end,
         SetActiveCommand = noop,
         Reload = function(script) state.reload_script = script end,
@@ -835,6 +842,11 @@ SCENARIO_CONFIG = {
     },
     'gui_rmlui_mission_objectives': {'file_exists': {'mission.lua': True}},
     'gui_rmlui_replay_controls': {'replay': True, 'replay_length': 300, 'gameframe': 0},
+    'gui_rmlui_crudeplayerlist': {
+        'teamlist': [0, 1],
+        'team_ally': {0: 0, 1: 0},
+        'selected_count': 2,
+    },
     'gui_rmlui_facbar': {
         'teamlist': [0],
         'team_units': {0: [300]},
@@ -1439,6 +1451,32 @@ SCENARIOS = {
         widget:Shutdown()
         assert(__state.removed_models['zk_field_factory'], 'model not removed')
         assert(__state.docs['LuaUI/Widgets/rmlui/field_factory.rml'].closed, 'doc not closed')
+    """,
+    'gui_rmlui_crudeplayerlist': """
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/crudeplayerlist.rml'].shown, 'playerlist not shown')
+        assert(__state.sent_commands[#__state.sent_commands] == 'info 0', 'info 0 not sent')
+        local m = __state.models['zk_crude_playerlist']
+
+        widget:Update(2)
+        assert(#m.entries == 2, 'expected 2 team entries, got ' .. tostring(#m.entries))
+        assert(m.entries[1].is_me == true, 'own team should sort first')
+        assert(m.entries[1].teamID == 0, 'own team should be team 0')
+        assert(m.entries[1].allyteam_num == 1, 'allyteam number wrong')
+        assert(m.entries[1].name == 'Player0', 'own name wrong: ' .. tostring(m.entries[1].name))
+        assert(m.entries[1].share_visible == false, 'own team should not offer share')
+        assert(m.entries[2].share_visible == true, 'allied teammate should offer share')
+        assert(m.entries[2].color == m.entries[1].color, 'same allyteam should share ally color')
+        assert(tostring(m.entries[2].ping_color):find('rgb'), 'ping color missing')
+
+        m.share(1)
+        local shared = __state.shared and __state.shared[#__state.shared]
+        assert(shared and shared.teamID == 1 and shared.kind == 'units', 'units not shared')
+
+        m.share(nil)
+        widget:Shutdown()
+        assert(__state.removed_models['zk_crude_playerlist'], 'model not removed')
+        assert(__state.docs['LuaUI/Widgets/rmlui/crudeplayerlist.rml'].closed, 'doc not closed')
     """,
     'gui_rmlui_facbar': """
         widget:Initialize()

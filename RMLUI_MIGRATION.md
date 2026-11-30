@@ -34,7 +34,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_chili_chatbubbles.lua | 649 | ported | gui_rmlui_chatbubbles.lua + rmlui/chatbubbles.rml |
 | gui_chili_endgraph.lua | 771 | deferred | stats-graph line rendering uses chili DrawControl/gl.BeginEnd; the EndGame Window port (gui_rmlui_endgamewindow) renders the selected stat as a grouped bar chart instead. Full line-graph port blocked on a canvas/polyline equivalent in Recoil's RmlUi bindings — revisit after in-game verification |
 | gui_chili_facbar.lua | 741 | ported | `gui_rmlui_facbar.lua` + `rmlui/facbar.rml` — per-factory rows with icon, build-options grid (queued state, counts, build progress) and queue row swap on selection; click-build with modkey options, fac select, goto, greedy waypoint mode via TraceScreenRay orders; chili boStack/qStore/childrenByName bookkeeping replaced by a rebuilt facs array |
-| gui_chili_crudeplayerlist.lua | 750 | pending | |
+| gui_chili_crudeplayerlist.lua | 750 | ported | gui_rmlui_crudeplayerlist.lua + rmlui/crudeplayerlist.rml |
 | gui_chili_crudeplayerlist_old.lua | 992 | n/a (legacy copy, delete with chili) | |
 | gui_chili_resource_bars.lua | 786 | ported | `gui_rmlui_resource_bars.lua` + `rmlui/resource_bars.rml` — full team-econ aggregation with overdrive/waste math, stall/excess blink via data-bound colors, reserve overlays + `mreserve:/ereserve:` messages and WG.*StorageReserve contract, worker-usage bar, detailed tooltips (chili color escapes dropped from Format) |
 | gui_chili_gesture_menu.lua | 814 | pending | |
