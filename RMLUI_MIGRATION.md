@@ -16,9 +16,9 @@ Statuses: `ported` (RmlUi version exists), `pending`, `n/a` (no port needed).
 | gui_chili_rejoin_progress.lua | 189 | ported | gui_rmlui_rejoin_progress.lua + rmlui/rejoin_progress.rml |
 | gui_chili_nuke_warning.lua | 273 | ported | gui_rmlui_nuke_warning.lua + rmlui/nuke_warning.rml |
 | gui_chili_ai_start_pos.lua | 202 | ported | gui_rmlui_ai_start_pos.lua + rmlui/ai_start_pos.rml |
-| gui_customModoptions_info.lua | 195 | pending | |
-| gui_roi_tracker.lua | 199 | pending | |
-| gui_chili_display_keys.lua | 421 | pending | |
+| gui_customModoptions_info.lua | 195 | ported | gui_rmlui_modoptions_info.lua + rmlui/modoptions_info.rml |
+| gui_roi_tracker.lua | 199 | ported | gui_rmlui_roi_tracker.lua + rmlui/roi_tracker.rml |
+| gui_chili_display_keys.lua | 421 | ported | gui_rmlui_display_keys.lua + rmlui/display_keys.rml |
 | gui_pauseScreen.lua | 425 | pending | |
 | gui_replay_controls.lua | 431 | pending | |
 | gui_chili_chicken.lua | 558 | pending | |
