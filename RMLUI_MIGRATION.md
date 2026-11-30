@@ -1,0 +1,97 @@
+# RmlUi migration ledger
+
+Tracking status for the chili → RmlUi migration. Ports follow the coexistence
+pattern: each port is a new `gui_rmlui_*.lua` widget (name `RmlUi <original>`,
+disabled by default) with its document under `LuaUI/Widgets/rmlui/`. The chili
+original stays untouched until the port is verified in-game. Requires an engine
+that exposes `RmlUi` in LuaUI (Recoil >= 2026.06).
+
+Statuses: `ported` (RmlUi version exists), `pending`, `n/a` (no port needed).
+
+| Chili source | LOC | Status | RmlUi port |
+|---|---|---|---|
+| gui_chili_vote.lua | 328 | ported | gui_rmlui_vote.lua + rmlui/vote.rml |
+| gui_chili_space_waster.lua | 74 | ported | gui_rmlui_space_waster.lua + rmlui/space_waster.rml |
+| gui_chili_inactivity_win.lua | 169 | ported | gui_rmlui_inactivity_win.lua + rmlui/inactivity_win.rml |
+| gui_chili_rejoin_progress.lua | 189 | ported | gui_rmlui_rejoin_progress.lua + rmlui/rejoin_progress.rml |
+| gui_chili_nuke_warning.lua | 273 | ported | gui_rmlui_nuke_warning.lua + rmlui/nuke_warning.rml |
+| gui_chili_ai_start_pos.lua | 202 | ported | gui_rmlui_ai_start_pos.lua + rmlui/ai_start_pos.rml |
+| gui_customModoptions_info.lua | 195 | pending | |
+| gui_roi_tracker.lua | 199 | pending | |
+| gui_chili_display_keys.lua | 421 | pending | |
+| gui_pauseScreen.lua | 425 | pending | |
+| gui_replay_controls.lua | 431 | pending | |
+| gui_chili_chicken.lua | 558 | pending | |
+| gui_chili_global_commands.lua | 555 | pending | |
+| gui_chili_chatbubbles.lua | 649 | pending | |
+| gui_chili_endgraph.lua | 771 | pending | |
+| gui_chili_facbar.lua | 741 | pending | |
+| gui_chili_crudeplayerlist.lua | 750 | pending | |
+| gui_chili_crudeplayerlist_old.lua | 992 | n/a (legacy copy, delete with chili) | |
+| gui_chili_resource_bars.lua | 786 | pending | |
+| gui_chili_gesture_menu.lua | 814 | pending | |
+| gui_chili_cheats.lua | 973 | pending | |
+| gui_chili_endgamewindow.lua | 683 | pending | |
+| gui_savegame.lua | 603 | pending | |
+| gui_planetwars_info.lua | 630 | pending | |
+| gui_attrition_counter.lua | 648 | pending | |
+| gui_chili_rogue_rewards.lua | 758 | pending | |
+| gui_chili_facpanel.lua | 1200 | pending | |
+| gui_chili_spectator_panels.lua | 1094 | pending | |
+| gui_chili_chat2_1.lua | 1086 | pending | |
+| gui_chili_keyboardmenu.lua | 1307 | pending | |
+| gui_chili_minimap.lua | 1300 | pending | |
+| gui_chili_proconsole2.lua | 1614 | pending | |
+| gui_chili_proconsole_test.lua | 1839 | n/a (dev test copy of proconsole) | |
+| gui_chili_share.lua | 1639 | pending | |
+| gui_chili_deluxeplayerlist.lua | 1688 | pending | |
+| gui_chili_commander_upgrade.lua | 1103 | pending | |
+| gui_chili_economy_panel2.lua | 1883 | pending | |
+| gui_chili_core_selector.lua | 2064 | pending | |
+| gui_chili_integral_menu.lua | 2882 | pending | |
+| gui_chili_selections_and_cursortip.lua | 3172 | pending | |
+| gui_epicmenu.lua | 3584 | pending | |
+| gui_contextmenu.lua | 2329 | pending | |
+| cmd_field_factory.lua | 309 | pending | |
+| cmd_mex_placement.lua | 1421 | pending | |
+| unit_global_build_command.lua | 2495 | pending | |
+| gui_lasso_terraform.lua | 2194 | pending | |
+| unit_dynamic_avoidance_ex.lua | 2168 | pending (verify chili depth) | |
+| mission_objectives.lua | 470 | pending | |
+| mission_messagebox_ZK.lua | 684 | pending | |
+| mission_galaxy_battle_handler.lua | 1070 | pending | |
+| nubtron.lua | 937 | pending | |
+| tipdispenser.lua | 528 | pending | |
+| unit_clippy.lua | 509 | pending | |
+| gui_news_ticker.lua | 472 | pending | |
+| gui_hud_presets.lua | 1598 | pending | |
+| snd_music2.lua | 710 | pending | |
+| camera_replaycam.lua | 1717 | pending | |
+| gui_highlight_unit_gl4.lua | 264 | pending (verify chili depth) | |
+| map_edge_barrier.lua | 257 | pending (verify chili depth) | |
+| map_edge_extension.lua | 612 | pending (verify chili depth) | |
+| map_draw_blocker.lua | 414 | pending | |
+| map_external_grid.lua | 371 | pending (verify chili depth) | |
+| gui_unit_target_command_helper.lua | 261 | pending (verify chili depth) | |
+| gui_selection_modkeys.lua | 343 | pending (verify chili depth) | |
+| api_preselection.lua | 262 | pending (verify chili depth) | |
+| unit_decloak_range.lua | 155 | pending (verify chili depth) | |
+| api_lag_monitor.lua | 160 | pending (verify chili depth) | |
+| gui_chili_highlight.lua | 232 | pending (framework wave; highlights chili elements) | |
+| gui_custom_markers.lua | 577 | pending | |
+| init_load_errors.lua | 56 | pending (framework wave) | |
+| init_startup_info_selector.lua | 603 | pending (framework wave) | |
+| localWidgets.lua | 126 | n/a (chili loader shim, delete with chili) | |
+| api_chili.lua | 447 | pending (framework wave; deleted at switchover) | |
+| api_chili_docking.lua | 544 | pending (framework wave; needs RmlUi docking helper) | |
+| api_chili_draw_gl4.lua | 546 | pending (framework wave; superseded by RmlGui renderer) | |
+| api_chili_widgetselector.lua | 437 | pending (framework wave) | |
+| gui_api_draw_after_chili.lua | 39 | pending (framework wave) | |
+| api_font_cache.lua | 75 | n/a (fonts loaded by rml_setup.lua) | |
+| dbg_chili_inspector.lua | 167 | pending (dev tool) | |
+| dbg_chili_profiler.lua | 198 | pending (dev tool) | |
+| dbg_chili_redraw_tracker.lua | 227 | pending (dev tool) | |
+| dbg_animator.lua | 433 | pending (dev tool) | |
+| dbg_widgetprofiler.lua | 414 | pending (verify chili depth) | |
+| unit_nostuck_infactory.lua | 56 | n/a (comment-only ref) | |
+| LuaRules/Gadgets/ai_CAI.lua | - | n/a (comment-only ref) | |
