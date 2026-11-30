@@ -66,7 +66,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_lasso_terraform.lua | 2194 | n/a | only reads WG.Chili.Screen0 for hit-testing; works unchanged under RmlUi |
 | unit_dynamic_avoidance_ex.lua | 2168 | n/a | single chili comment/hit-test reference only |
 | mission_objectives.lua | 470 | ported | `gui_rmlui_mission_objectives.lua` + `rmlui/mission_objectives.rml` — objective list with status icons/camera-cycle click; WG.AddObjective/ModifyObjective/AddUnitOrPosToObjective/RemoveObjective and MissionObjectivesFromSynced contracts kept; fixed original UnitDestroyed removal bug (broken reverse loop + table.remove by value) |
-| mission_messagebox_ZK.lua | 684 | pending | |
+| mission_messagebox_ZK.lua | 684 | ported | gui_rmlui_mission_messagebox.lua + rmlui/mission_messagebox.rml (flash animation dropped; WG service API preserved) |
 | mission_galaxy_battle_handler.lua | 1070 | pending | |
 | nubtron.lua | 937 | pending | |
 | unit_clippy.lua | 509 | ported | `gui_rmlui_unit_clippy.lua` + `rmlui/unit_clippy.rml` — command/resource tip logic ported verbatim (cooldowns, expire, defense quota, overdrive-adjusted econ math); chili per-tip panels replaced with one transparent full-screen document of positioned tip elements; cartoon-bubbles option maps to a CSS class; uses clippy.lua globals for unit-kind tables |

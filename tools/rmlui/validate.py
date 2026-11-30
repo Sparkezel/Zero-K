@@ -904,6 +904,9 @@ SCENARIO_CONFIG = {
             'energy': {'curr': 900, 'stor': 3000, 'inco': 30},
         },
     },
+    'gui_rmlui_mission_messagebox': {
+        'file_exists': {'mission.lua': True},
+    },
     'gui_rmlui_draw_blocker': {
         'playerlist': [0, 1],
     },
@@ -1587,6 +1590,35 @@ SCENARIOS = {
         widget:Shutdown()
         assert(__state.removed_models['zk_spec_panels'], 'model not removed')
         assert(__state.docs['LuaUI/Widgets/rmlui/spectator_panels.rml'].closed, 'doc not closed')
+    """,
+    'gui_rmlui_mission_messagebox': """
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/mission_messagebox.rml'].shown, 'msgbox doc not shown')
+        local m = __state.models['zk_mission_msgs']
+        assert(__state.globals['MissionPersistentMessagesFromSynced'], 'synced bridge not registered')
+
+        WG.AddConvo('Hello commander', 14, 'LuaUI/Images/advisor2.jpg', nil, 150)
+        assert(m.convo_visible == true, 'convo should show')
+        assert(m.convo_text == 'Hello commander', 'convo text wrong: ' .. tostring(m.convo_text))
+        widget:GameFrame(200)
+        assert(m.convo_visible == false, 'convo should expire')
+
+        WG.ShowPersistentMessageBox('objective one', 320, 100, 12, nil)
+        assert(m.persistent_visible == true, 'persistent should show')
+        assert(m.persistent_text == 'objective one', 'persistent text wrong')
+        WG.ShowPersistentMessageBox('objective two', 320, 100, 12, nil)
+        assert(m.has_prev == true, 'second msg should enable prev')
+        assert(m.has_next == false, 'last msg should disable next')
+        m.show_prev()
+        assert(m.has_next == true, 'after prev, next should enable')
+        assert(m.persistent_text == 'objective one', 'prev should show first msg')
+
+        WG.HidePersistentMessageBox()
+        assert(m.persistent_visible == false, 'hide should clear persistent')
+
+        widget:Shutdown()
+        assert(WG.ShowPersistentMessageBox == nil, 'WG service not cleaned up')
+        assert(__state.removed_models['zk_mission_msgs'], 'model not removed')
     """,
     'gui_rmlui_draw_blocker': """
         widget:Initialize()
