@@ -138,6 +138,14 @@ local function CreateCore(config)
 		currentModulesByDefID[moduleDefID] = (currentModulesByDefID[moduleDefID] or 0) + 1
 	end
 
+	local function Reset(newAlreadyOwned)
+		currentModulesBySlot = {}
+		currentModulesByDefID = {}
+		currentModuleData = {}
+		alreadyOwnedModules = newAlreadyOwned or {}
+		alreadyOwnedModulesByDefID = upgradeUtilities.ModuleListToByDefID(alreadyOwnedModules)
+	end
+
 	local function GetCurrentModules()
 		return currentModulesBySlot
 	end
@@ -174,6 +182,10 @@ local function CreateCore(config)
 
 	function core.UpdateSlotModule(slot, moduleDefID)
 		return UpdateSlotModule(slot, moduleDefID)
+	end
+
+	function core.Reset(newAlreadyOwned)
+		return Reset(newAlreadyOwned)
 	end
 
 	function core.ModuleIsValid(level, chassis, slotAllows, slotIndex)

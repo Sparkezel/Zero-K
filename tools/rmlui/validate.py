@@ -394,9 +394,16 @@ local function make_env(cfg)
         end,
         ValidUnitID = function(unitID) return true end,
         GetActiveCommand = function() return 0 end,
-        GetSelectedUnits = function() return {} end,
+        GetSelectedUnits = function() return cfg.selected_units or {} end,
         GetTeamUnits = function(teamID) return (cfg.team_units or {})[teamID] or {} end,
         ScaledGetMouseState = function() return 960, 540 end,
+        GiveOrderToUnitArray = function(unitIDs, cmdID, params, options)
+            state.orders = state.orders or {}
+            for _, uid in ipairs(unitIDs) do
+                state.orders[#state.orders + 1] = {unitID = uid, cmdID = cmdID, params = params, options = options}
+            end
+            return true
+        end,
         GiveOrder = function(cmdID, params, options)
             state.orders = state.orders or {}
             state.orders[#state.orders + 1] = {cmdID = cmdID, params = params}
@@ -588,7 +595,11 @@ local function make_env(cfg)
     env._G = env
     env.GetInfo = function() return env.widget:GetInfo() end
     env.VFS.Include = function(path, _, _)
-        if (cfg.includes or {})[path] then return cfg.includes[path] end
+        local fixture = (cfg.includes or {})[path]
+        if fixture ~= nil then
+            if type(fixture) == 'table' then return fixture end
+            return fixture()
+        end
         local candidates = {path, 'LuaUI/' .. path, 'LuaRules/' .. path}
         for _, cpath in ipairs(candidates) do
             local fp = io.open(cpath, 'r')
@@ -655,6 +666,19 @@ def _to_lua_table(lua, obj):
 
 
 SCENARIO_CONFIG = {
+    'gui_rmlui_commander_upgrade': {
+        'unitrules': {
+            'comm_level': 2,
+            'comm_chassis': 1,
+            'comm_profileID': 0,
+            'tech_level': 1,
+            'comm_module_count': 2,
+            'comm_module_1': 101,
+            'comm_module_2': 102,
+        },
+        'selected_units': [1],
+    },
+
     'gui_rmlui_load_errors': {'unitdefs': {'unitdefs_failed_to_load': {}}},
     'gui_rmlui_inactivity_win': {'rules': {'inactivity_win': 0}},
     'gui_rmlui_rejoin_progress': {'gameframe': 100},
@@ -885,6 +909,25 @@ PRELOAD = {
 }
 
 SCENARIOS = {
+    'gui_rmlui_commander_upgrade': """
+        widget:Initialize()
+        local m = __state.models['zk_comm_upgrade']
+        assert(m, 'model not registered')
+        widget:CommandNotify(40001, {}, {})
+        assert(m.visible == true, 'CommandNotify should open window')
+        assert(#m.slots >= 1, 'slots not populated')
+        assert(m.replacements == nil or #m.replacements >= 0, 'replacements accessible')
+        m.select_slot(1)
+        assert(m.active_slot == 1, 'slot selection not tracked')
+        assert(#m.replacements >= 1, 'replacements not populated for slot')
+        m.accept()
+        assert(m.visible == false, 'accept should close window')
+        local order = __state.orders and __state.orders[#__state.orders]
+        assert(order and order.cmdID == 40001, 'upgrade order not sent: ' .. tostring(order and order.cmdID))
+        assert(order and order.params[1] == 2 and order.params[2] == 1, 'upgrade params wrong')
+        widget:Shutdown()
+        assert(__state.removed_models['zk_comm_upgrade'], 'model not removed')
+    """,
     'gui_rmlui_space_waster': """
         widget:Initialize()
         assert(__state.docs['LuaUI/Widgets/rmlui/space_waster.rml'].shown, 'document not shown')
@@ -1667,6 +1710,24 @@ def runtime_checks(widget_files):
         base = os.path.basename(path)[:-4]
         src = open(path, encoding='utf-8', errors='replace').read()
         cfg = SCENARIO_CONFIG.get(base, {})
+        if base == 'gui_rmlui_commander_upgrade':
+            def comm_defs_fixture():
+                moduleDefs = _to_lua_table(lua, [
+                    {'slotType': 'basic_weapon', 'cost': 100, 'humanName': 'Laser', 'image': 'laser.png'},
+                    {'slotType': 'basic_weapon', 'cost': 150, 'humanName': 'Rifle', 'image': 'rifle.png'},
+                ])
+                chassisDefs = _to_lua_table(lua, [
+                    {'maxNormalLevel': 4, 'levelDefs': {
+                        3: {'upgradeSlots': [
+                            {'slotAllows': {'basic_weapon': True}, 'defaultModule': 1},
+                        ], 'morphBaseCost': 500, 'morphBuildPower': 10},
+                    }},
+                ])
+                upgradeUtilities = _to_lua_table(lua, {})
+                return moduleDefs, chassisDefs, upgradeUtilities, 20
+            cfg = dict(cfg)
+            cfg['includes'] = dict(cfg.get('includes') or {})
+            cfg['includes']['LuaRules/Configs/dynamic_comm_defs.lua'] = comm_defs_fixture
         env, state = harness.make_env(_to_lua_table(lua, cfg))
         try:
             pre = PRELOAD.get(base)
