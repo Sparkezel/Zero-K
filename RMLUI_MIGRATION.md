@@ -60,7 +60,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_chili_selections_and_cursortip.lua | 3172 | pending | |
 | gui_epicmenu.lua | 3584 | partial | gui_rmlui_epicmenu.lua + rmlui/epicmenu.rml (shell + options registry + WG.crude service API + bool/number/list/button editing; deferred: keybind capture UI, search, flags, help, widget list, main-panel button grid, exit-confirm window, i18n, skins) | |
 | gui_contextmenu.lua | 2329 | pending | |
-| cmd_field_factory.lua | 309 | pending | |
+| cmd_field_factory.lua | 309 | ported | `gui_rmlui_field_factory.lua` + `rmlui/field_factory.rml` — mouse-anchored blueprint-copy selector; grid layout via percentage-positioned data-bound buttons with build icons/costs/cancel; stunned-factory warning kept; outside-click close via window-rect check (no chili Screen0.IsAbove) |
 | cmd_mex_placement.lua | 1421 | n/a | no chili usage (command/map drawing only) |
 | unit_global_build_command.lua | 2495 | n/a | no chili usage (command/map drawing only) |
 | gui_lasso_terraform.lua | 2194 | n/a | only reads WG.Chili.Screen0 for hit-testing; works unchanged under RmlUi |
