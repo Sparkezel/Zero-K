@@ -22,7 +22,7 @@ Statuses: `ported` (RmlUi version exists), `pending`, `n/a` (no port needed).
 | gui_pauseScreen.lua | 425 | pending | |
 | gui_replay_controls.lua | 431 | pending | |
 | gui_chili_chicken.lua | 558 | pending | |
-| gui_chili_global_commands.lua | 555 | pending (framework wave; WG.GlobalCommandBar API + skin/docking coupling) | |
+| gui_chili_global_commands.lua | 555 | pending (next wave; WG.GlobalCommandBar API port to RmlUi) | |
 | gui_chili_chatbubbles.lua | 649 | ported | gui_rmlui_chatbubbles.lua + rmlui/chatbubbles.rml |
 | gui_chili_endgraph.lua | 771 | pending | |
 | gui_chili_facbar.lua | 741 | pending | |
@@ -77,16 +77,16 @@ Statuses: `ported` (RmlUi version exists), `pending`, `n/a` (no port needed).
 | api_preselection.lua | 262 | pending (verify chili depth) | |
 | unit_decloak_range.lua | 155 | pending (verify chili depth) | |
 | api_lag_monitor.lua | 160 | pending (verify chili depth) | |
-| gui_chili_highlight.lua | 232 | pending (framework wave; highlights chili elements) | |
+| gui_chili_highlight.lua | 232 | ported | gui_rmlui_highlight.lua (WG.RmlUiHighlight; element-geometry bindings need in-game check) | |
 | gui_custom_markers.lua | 577 | pending | |
-| init_load_errors.lua | 56 | pending (framework wave) | |
+| init_load_errors.lua | 56 | ported | gui_rmlui_load_errors.lua + rmlui/load_errors.rml |
 | init_startup_info_selector.lua | 603 | pending (framework wave) | |
 | localWidgets.lua | 126 | n/a (chili loader shim, delete with chili) | |
 | api_chili.lua | 447 | pending (framework wave; deleted at switchover) | |
-| api_chili_docking.lua | 544 | pending (framework wave; needs RmlUi docking helper) | |
+| api_chili_docking.lua | 544 | pending (needs RmlUi window drag + position persistence design) | |
 | api_chili_draw_gl4.lua | 546 | pending (framework wave; superseded by RmlGui renderer) | |
-| api_chili_widgetselector.lua | 437 | pending (framework wave) | |
-| gui_api_draw_after_chili.lua | 39 | pending (framework wave) | |
+| api_chili_widgetselector.lua | 437 | pending (epicmenu-coupled; port with epicmenu wave) | |
+| gui_api_draw_after_chili.lua | 39 | n/a (chili draw-order shim; RmlUi renders via the engine RmlGui pass) | |
 | api_font_cache.lua | 75 | n/a (fonts loaded by rml_setup.lua) | |
 | dbg_chili_inspector.lua | 167 | pending (dev tool) | |
 | dbg_chili_profiler.lua | 198 | pending (dev tool) | |
