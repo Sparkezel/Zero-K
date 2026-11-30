@@ -27,7 +27,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_customModoptions_info.lua | 195 | ported | gui_rmlui_modoptions_info.lua + rmlui/modoptions_info.rml |
 | gui_roi_tracker.lua | 199 | ported | gui_rmlui_roi_tracker.lua + rmlui/roi_tracker.rml |
 | gui_chili_display_keys.lua | 421 | ported | gui_rmlui_display_keys.lua + rmlui/display_keys.rml |
-| gui_pauseScreen.lua | 425 | pending | |
+| gui_pauseScreen.lua | 425 | n/a | no chili usage (raw GL draw) |
 | gui_replay_controls.lua | 431 | pending | |
 | gui_chili_chicken.lua | 558 | ported | gui_rmlui_chicken.lua + rmlui/chicken.rml (rules polling, anger/aggression colors, wave messages as data-bound overlay; gl wave-text animation replaced by document overlay) | |
 | gui_chili_global_commands.lua | 555 | ported | gui_rmlui_global_commands.lua + rmlui/global_commands.rml (WG.GlobalCommandBar.AddCommand kept; team-color combobox approximated as a cycle button; epicmenu meta-click kept via data-click meta dispatch) | |
@@ -61,10 +61,10 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_epicmenu.lua | 3584 | partial | gui_rmlui_epicmenu.lua + rmlui/epicmenu.rml (shell + options registry + WG.crude service API + bool/number/list/button editing; deferred: keybind capture UI, search, flags, help, widget list, main-panel button grid, exit-confirm window, i18n, skins) | |
 | gui_contextmenu.lua | 2329 | pending | |
 | cmd_field_factory.lua | 309 | pending | |
-| cmd_mex_placement.lua | 1421 | pending | |
-| unit_global_build_command.lua | 2495 | pending | |
-| gui_lasso_terraform.lua | 2194 | pending | |
-| unit_dynamic_avoidance_ex.lua | 2168 | pending (verify chili depth) | |
+| cmd_mex_placement.lua | 1421 | n/a | no chili usage (command/map drawing only) |
+| unit_global_build_command.lua | 2495 | n/a | no chili usage (command/map drawing only) |
+| gui_lasso_terraform.lua | 2194 | n/a | only reads WG.Chili.Screen0 for hit-testing; works unchanged under RmlUi |
+| unit_dynamic_avoidance_ex.lua | 2168 | n/a | single chili comment/hit-test reference only |
 | mission_objectives.lua | 470 | pending | |
 | mission_messagebox_ZK.lua | 684 | pending | |
 | mission_galaxy_battle_handler.lua | 1070 | pending | |
@@ -75,18 +75,18 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_hud_presets.lua | 1598 | pending | |
 | snd_music2.lua | 710 | pending | |
 | camera_replaycam.lua | 1717 | pending | |
-| gui_highlight_unit_gl4.lua | 264 | pending (verify chili depth) | |
-| map_edge_barrier.lua | 257 | pending (verify chili depth) | |
-| map_edge_extension.lua | 612 | pending (verify chili depth) | |
+| gui_highlight_unit_gl4.lua | 264 | n/a | only reads WG.Chili.Screen0 for hit-testing; works unchanged under RmlUi (Screen0 read is guarded) |
+| map_edge_barrier.lua | 257 | n/a | no chili usage (raw GL draw) |
+| map_edge_extension.lua | 612 | n/a | no chili usage (raw GL draw) |
 | map_draw_blocker.lua | 414 | pending | |
-| map_external_grid.lua | 371 | pending (verify chili depth) | |
-| gui_unit_target_command_helper.lua | 261 | pending (verify chili depth) | |
-| gui_selection_modkeys.lua | 343 | pending (verify chili depth) | |
-| api_preselection.lua | 262 | pending (verify chili depth) | |
-| unit_decloak_range.lua | 155 | pending (verify chili depth) | |
-| api_lag_monitor.lua | 160 | pending (verify chili depth) | |
+| map_external_grid.lua | 371 | n/a | no chili usage (raw GL draw) |
+| gui_unit_target_command_helper.lua | 261 | n/a | only reads WG.Chili.Screen0 for hit-testing; works unchanged under RmlUi |
+| gui_selection_modkeys.lua | 343 | n/a | only reads WG.Chili.Screen0.activeControl; works unchanged under RmlUi |
+| api_preselection.lua | 262 | n/a | only reads WG.Chili.Screen0.activeControl/hoveredControl; works unchanged under RmlUi |
+| unit_decloak_range.lua | 155 | n/a | no chili usage (raw GL draw) |
+| api_lag_monitor.lua | 160 | n/a | no chili usage (comment only) |
 | gui_chili_highlight.lua | 232 | ported | gui_rmlui_highlight.lua (WG.RmlUiHighlight; element-geometry bindings need in-game check) | |
-| gui_custom_markers.lua | 577 | pending | |
+| gui_custom_markers.lua | 577 | n/a | no chili usage (map drawing only) |
 | init_load_errors.lua | 56 | ported | gui_rmlui_load_errors.lua + rmlui/load_errors.rml |
 | init_startup_info_selector.lua | 603 | pending (framework wave) | |
 | localWidgets.lua | 126 | n/a (chili loader shim, delete with chili) | |
