@@ -71,7 +71,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | nubtron.lua | 937 | pending | |
 | tipdispenser.lua | 528 | pending | |
 | unit_clippy.lua | 509 | pending | |
-| gui_news_ticker.lua | 472 | pending | |
+| gui_news_ticker.lua | 472 | ported | `gui_rmlui_news_ticker.lua` + `rmlui/news_ticker.rml` — event feed as data-bound scrolling labels; chili per-pixel label layout replaced with model x-positions; click-to-camera, sounds with timeout, resource excess/stall warnings kept; unused `ExportUtilities.lua` include dropped |
 | gui_hud_presets.lua | 1598 | pending | |
 | snd_music2.lua | 710 | pending | |
 | camera_replaycam.lua | 1717 | pending | |

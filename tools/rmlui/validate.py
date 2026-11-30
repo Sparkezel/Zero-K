@@ -343,6 +343,12 @@ local function make_env(cfg)
             local hp = cfg.unit_health or 100
             return hp, hp, hp, hp, 1
         end,
+        GetUnitDefID = function(unitID) return unitID end,
+        GetUnitPosition = function(unitID) return 100, 200, 300 end,
+        GetUnitLastAttacker = function(unitID) return cfg.last_attacker or 1 end,
+        GetUnitTeam = function(unitID) return cfg.unit_team or 0 end,
+        IsUnitInView = function(unitID) return cfg.in_view or false end,
+        AreTeamsAllied = function(a, b) return a == b end,
         GetPlayerInfo = function(pid, _)
             return "Player" .. tostring(pid), true, false, pid, 0, 0, 0, "XX", 0, {}
         end,
@@ -483,6 +489,7 @@ local function make_env(cfg)
         rawset = rawset,
         rawget = rawget,
         rawequal = rawequal,
+        SetCameraTarget = function(x, y, z, d) state.camera_target = {x, y, z} end,
         getmetatable = getmetatable,
         loadfile = loadfile,
         io = io,
@@ -668,6 +675,24 @@ SCENARIO_CONFIG = {
             },
         },
         'teamlist': [0],
+    },
+    'gui_rmlui_news_ticker': {
+        'rules': {'mex_count': 5},
+        'teamlist': [0],
+        'gameframe': 1000,
+        'unitdefs': {'terraunit': {'id': 9, 'humanName': 'Terra'}},
+        'UnitDefs': {
+            1: {'id': 1, 'humanName': 'Peewee', 'metalCost': 50, 'canMove': True, 'isBuilder': False,
+                'canFly': False, 'isFactory': False, 'isImmobile': False, 'customParams': {}, 'modCategories': {}},
+            2: {'id': 2, 'humanName': 'Bot Lab', 'metalCost': 500, 'canMove': False, 'isBuilder': True,
+                'canFly': False, 'isFactory': True, 'isImmobile': True, 'customParams': {}, 'modCategories': {}},
+            3: {'id': 3, 'humanName': 'Glaive', 'metalCost': 120, 'canMove': True, 'isBuilder': False,
+                'canFly': False, 'isFactory': False, 'isImmobile': False, 'customParams': {}, 'modCategories': {}},
+        },
+        'teamresources': {
+            'metal': {'curr': 19000, 'stor': 20000, 'pull': 8, 'inco': 15, 'expe': 7, 'shar': 0, 'sent': 0, 'reci': 1},
+            'energy': {'curr': 19000, 'stor': 20000, 'pull': 25, 'inco': 40, 'expe': 20, 'shar': 0, 'sent': 0, 'reci': 2},
+        },
     },
 }
 
@@ -1034,6 +1059,41 @@ SCENARIOS = {
         widget:Shutdown()
         assert(__state.removed_models['zk_rogue_rewards'], 'model not removed')
         assert(__state.docs['LuaUI/Widgets/rmlui/rogue_rewards.rml'].closed, 'doc not closed')
+    """,
+    'gui_rmlui_news_ticker': """
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/news_ticker.rml'].shown, 'ticker not shown')
+        local m = __state.models['zk_news_ticker']
+
+        widget:UnitFinished(1, 1, 0)
+        assert(#m.events == 1, 'unit complete event missing, got ' .. tostring(#m.events))
+        assert(tostring(m.events[1].text):find('unit operational'), 'text mismatch: ' .. tostring(m.events[1].text))
+        assert(tostring(m.events[1].color):find('0,255,0'), 'color should be green')
+        assert(m.events[1].x == 430, 'event should start at right edge')
+
+        widget:UnitIdle(2, 2, 0)
+        assert(#m.events == 2, 'factory idle event missing')
+
+        widget:UnitDestroyed(3, 3, 0)
+        assert(#m.events == 3, 'unit lost event missing')
+        assert(tostring(m.events[3].text):find('unit lost'), 'lost text mismatch: ' .. tostring(m.events[3].text))
+
+        widget:TeamDied(0)
+        widget:PlayerChanged(0)
+        assert(#m.events == 5, 'player events missing: ' .. tostring(#m.events))
+
+        m.click_event(1)
+        assert(__state.camera_target and __state.camera_target[1] == 100, 'camera target not set')
+
+        widget:GameFrame(990)
+        assert(#m.events == 6, 'excess metal warning missing: ' .. tostring(#m.events))
+
+        widget:Update(0.05)
+        assert(m.events[1].x < 430, 'ticker did not scroll')
+
+        widget:Shutdown()
+        assert(__state.removed_models['zk_news_ticker'], 'model not removed')
+        assert(__state.docs['LuaUI/Widgets/rmlui/news_ticker.rml'].closed, 'doc not closed')
     """,
 }
 
