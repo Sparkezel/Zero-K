@@ -7,6 +7,7 @@
 
 local MODEL_NAME = "zk_cheats"
 local DOC_PATH = "LuaUI/Widgets/rmlui/cheats.rml"
+local dm
 
 local document
 
@@ -54,6 +55,7 @@ function widget:Initialize()
 		return
 	end
 	local ctx = RmlUi.GetContext("shared")
+	dm = ctx:OpenDataModel(MODEL_NAME, model)
 	document = ctx:LoadDocument(DOC_PATH, self)
 	if document then
 		document:Show()
