@@ -360,6 +360,24 @@ local function make_env(cfg)
         GetUnitHeight = function(unitID) return cfg.unit_height or 30 end,
         GetUnitIsDead = function(unitID) return cfg.unit_dead or false end,
         GetUnitIsStunned = function(unitID) return cfg.unit_stunned or false, false, false end,
+        GetTeamStatsHistory = function(teamID, from, to)
+            local out = {}
+            local fromB = from or 0
+            local toB = to or 40
+            for b = fromB, toB do
+                out[b] = {
+                    time = b * 2,
+                    metal_income = 5 + (b % 7),
+                    energy_income = 3 + (b % 5),
+                    unit_value = 100 + b * 5,
+                    damage_dealt = b * 7,
+                    damage_received = b * 5,
+                    unit_value_killed = b * 6,
+                    unit_value_lost = b * 4,
+                }
+            end
+            return out
+        end,
         ValidUnitID = function(unitID) return true end,
         GetActiveCommand = function() return 0 end,
         GetSelectedUnits = function() return {} end,
@@ -435,7 +453,7 @@ local function make_env(cfg)
     local wg = {
         GetFont = function() return {} end,
         Translate = function(_, k) return k end,
-        InitializeTranslation = noop,
+        InitializeTranslation = function(fn, name) if type(fn) == 'function' then pcall(fn) end end,
         ShutdownTranslation = noop,
         uiScale = 1,
         TextToSpeech = { SetEnabled = noop },
@@ -763,7 +781,7 @@ SCENARIO_CONFIG = {
             'playerName': 'Player0',
         }},
     },
-    'gui_rmlui_planetwars': {
+    'gui_rmlui_planetwars_info': {
         'modoptions': {
             'planet': 'Talus', 'attackingfaction': 'armada', 'attackingfactionname': 'Armada',
             'attackingfactioncolor': 'FF8000', 'defendingfaction': 'gorg', 'defendingfactionname': 'Gorg',
@@ -1301,7 +1319,7 @@ SCENARIOS = {
         assert(__state.removed_models['zk_savegame'], 'model not removed')
         assert(__state.docs['LuaUI/Widgets/rmlui/savegame.rml'].closed, 'doc not closed')
     """,
-    'gui_rmlui_planetwars': """
+    'gui_rmlui_planetwars_info': """
         widget:Initialize()
         assert(__state.docs['LuaUI/Widgets/rmlui/planetwars_info.rml'].shown, 'document not shown')
         local m = __state.models['zk_planetwars']
@@ -1402,6 +1420,30 @@ SCENARIOS = {
         widget:Shutdown()
         assert(__state.removed_models['zk_mission_objectives'], 'model not removed')
         assert(__state.docs['LuaUI/Widgets/rmlui/mission_objectives.rml'].closed, 'doc not closed')
+    """,
+    'gui_rmlui_endgamewindow': """ 
+        widget:Initialize()
+        assert(not __state.docs['LuaUI/Widgets/rmlui/endgame_window.rml'].shown, 'window should start hidden')
+        local m = __state.models['zk_endgame_window']
+        widget:GameOver({0})
+        widget:Update(3.5)
+        assert(m.caption_text == 'Victory!', 'caption wrong: ' .. tostring(m.caption_text))
+        assert(m.tab == 'stats', 'stats tab expected when no awardList')
+        assert(#m.chart_points >= 1, 'chart has no series')
+        assert(#m.chart_points[1].bars == 40, 'expected 40 bars, got ' .. tostring(#m.chart_points[1].bars))
+        m.select_stat('unit_value')
+        assert(m.chart_points[1].bars[40].h ~= nil, 'bars missing after stat change')
+        WG.awardList = {[0] = {mex = '55%'}}
+        widget:Update(0.1)
+        assert(m.tab == 'awards', 'awardList should switch tab to awards')
+        assert(#m.awards == 1, 'expected 1 award row')
+        assert(#m.awards[1].awards == 1, 'expected 1 award entry')
+        assert(tostring(m.awards[1].awards[1].trophy):find('trophy_mex'), 'trophy path wrong: ' .. tostring(m.awards[1].awards[1].trophy))
+        m.show_tab('apm')
+        AddPlayerStatsToPanel({teamID = 0, MPS = '100', MCM = '30', KPM = '12', APM = '60'})
+        assert(#m.apm == 1 and m.apm[1].apm == '60', 'apm row missing')
+        widget:Shutdown()
+        assert(__state.removed_models['zk_endgame_window'], 'model not removed')
     """,
 }
 

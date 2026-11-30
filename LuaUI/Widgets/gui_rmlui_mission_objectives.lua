@@ -38,6 +38,7 @@ local statusColors = {
 }
 
 local objectives = {}	-- [objID] = {title, desc, status, unitsOrPositions = {}, index}
+local seqCounter = 0
 local objectiveOrder = {}
 local unitsWithObjectives = {}
 local unread = false
@@ -85,7 +86,16 @@ local function RebuildModel()
 	local t = dm:__GetTable()
 	t.objectives = {}
 	objectiveOrder = {}
-	for id, obj in pairs(objectives) do
+	local ids = {}
+	for id in pairs(objectives) do
+		ids[#ids + 1] = id
+	end
+	table.sort(ids, function(a, b)
+		return (objectives[a].seq or 0) < (objectives[b].seq or 0)
+	end)
+	for k = 1, #ids do
+		local id = ids[k]
+		local obj = objectives[id]
 		local i = #objectiveOrder + 1
 		objectiveOrder[i] = id
 		t.objectives[i] = {
@@ -182,7 +192,9 @@ local function AddObjective(id, title, description, pos, status, color)
 	if objectives[id] then	-- duplicate objective
 		ModifyObjective(id, title, description, pos, status, color)
 	else
+		seqCounter = seqCounter + 1
 		objectives[id] = {
+			seq = seqCounter,
 			title = title or '',
 			desc = description or '',
 			status = status,
