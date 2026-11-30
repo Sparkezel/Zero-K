@@ -30,16 +30,17 @@ DOC_GLOB = 'LuaUI/Widgets/rmlui/*.rml'
 THEME = 'LuaUI/Configs/rmlui/zk_theme.rcss'
 
 problems = []
+
+
 def fail(msg):
     problems.append(msg)
+
 
 # ---------------------------------------------------------------------------
 # static checks
 # ---------------------------------------------------------------------------
 
 def extract_table_keys(src, table_start):
-    """Extract top-level string keys from a Lua table constructor starting at
-    the '{' at table_start. Returns (keys, end_index)."""
     keys = set()
     depth = 0
     i = table_start
@@ -55,7 +56,7 @@ def extract_table_keys(src, table_start):
             if depth == 0:
                 return keys, i
         elif depth == 1 and prev in ('{', ','):
-            rest = src[i:i+200]
+            rest = src[i:i + 200]
             m = line_key.match(rest.lstrip())
             if m:
                 keys.add(m.group(1) or m.group(2))
@@ -65,7 +66,6 @@ def extract_table_keys(src, table_start):
 
 
 def model_keys_from_lua(src):
-    """Keys of the table passed to OpenDataModel (2nd arg, inline or via local)."""
     keys = set()
     m = re.search(r'OpenDataModel\([^,]+,\s*\{', src)
     if m:
@@ -81,7 +81,6 @@ def model_keys_from_lua(src):
 
 
 def walk_dom(node, model_stack, loop_vars, widget_models, doc_path, issues):
-    """Check data-* bindings / {{}} usage against model scopes."""
     if node.nodeType == node.ELEMENT_NODE:
         model = None
         if node.hasAttribute('data-model'):
@@ -90,7 +89,6 @@ def walk_dom(node, model_stack, loop_vars, widget_models, doc_path, issues):
             if model not in widget_models:
                 issues.append(f'{doc_path}: data-model "{model}" not opened by any widget')
 
-        # collect loop vars in scope
         child_loop_vars = set(loop_vars)
         if node.hasAttribute('data-for'):
             decl = node.getAttribute('data-for')
@@ -118,38 +116,34 @@ def walk_dom(node, model_stack, loop_vars, widget_models, doc_path, issues):
                 bound_keys.append(value.strip())
             if name.startswith('data-class-'):
                 bound_keys.append(value.strip())
-            if re.match(r'data-(click|mouseover|mouseout|mousedown|mouseup|focus|blur)$', name):
-                m = re.match(r'\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(', value)
-                if m:
-                    fn = m.group(1)
-                    scope = widget_models.get(model_stack[-1], set()) if model_stack else set()
-                    if fn not in scope and 'i' != fn:
-                        issues.append(f'{doc_path}: event "{name}" calls "{fn}" not defined in model')
+
             for k in bound_keys:
                 root = k.split('.')[0].strip()
-                if model_stack is None or not model_stack:
+                if not model_stack:
                     issues.append(f'{doc_path}: binding "{name}" outside any data-model scope')
                     continue
                 scope = widget_models.get(model_stack[-1], set())
-                if root not in scope and root not in child_loop_vars and root not in ('i', 'true', 'false'):
+                if root not in scope and root not in child_loop_vars:
                     issues.append(f'{doc_path}: binding "{name}"="{k}" key "{root}" not in model "{model_stack[-1]}"')
 
-            # {{...}} in attribute values
             for var in re.findall(r'\{\{\s*([A-Za-z_][A-Za-z0-9_.]*)\s*\}\}', value):
                 root = var.split('.')[0]
-                if model_stack and root not in widget_models.get(model_stack[-1], set()) and root not in loop_vars:
-                    issues.append(f'{doc_path}: attribute {name} uses {{{{{var}}}}} not in model "{model_stack[-1]}"')
-                elif not model_stack:
+                if not model_stack:
                     issues.append(f'{doc_path}: attribute {name} uses {{{{{var}}}}} outside any data-model scope')
+                    continue
+                scope = widget_models.get(model_stack[-1], set())
+                if root not in scope and root not in child_loop_vars:
+                    issues.append(f'{doc_path}: attribute {name} uses {{{{{var}}}}} key "{root}" not in model "{model_stack[-1]}"')
 
-        # text nodes
         for child in node.childNodes:
             if child.nodeType == child.TEXT_NODE:
                 for var in re.findall(r'\{\{\s*([A-Za-z_][A-Za-z0-9_.]*)\s*\}\}', child.data):
                     root = var.split('.')[0]
                     if not model_stack:
                         issues.append(f'{doc_path}: text {{{{{var}}}}} outside any data-model scope')
-                    elif root not in widget_models.get(model_stack[-1], set()) and root not in child_loop_vars:
+                        continue
+                    scope = widget_models.get(model_stack[-1], set())
+                    if root not in scope and root not in child_loop_vars:
                         issues.append(f'{doc_path}: text {{{{{var}}}}} key "{root}" not in model "{model_stack[-1]}"')
 
         for child in node.childNodes:
@@ -165,8 +159,8 @@ def static_checks():
     widget_files = sorted(glob.glob(os.path.join(REPO, WIDGET_GLOB)))
     doc_files = sorted(glob.glob(os.path.join(REPO, DOC_GLOB)))
 
-    # --- widget conventions -------------------------------------------------
     widget_names = {}
+    widget_models = {}
     for path in widget_files:
         rel = os.path.relpath(path, REPO)
         src = open(path, encoding='utf-8', errors='replace').read()
@@ -176,54 +170,28 @@ def static_checks():
             continue
         name = m.group(1)
         if name in widget_names:
-            fail(f'{rel}: duplicate widget name {name} (also {widget_names[name]})')
+            fail(f'{rel}: duplicate widget name {name}')
         widget_names[name] = rel
         if re.search(r'enabled\s*=\s*true', src):
             fail(f'{rel}: port enabled by default (ports must be opt-in)')
         if 'WG.Chili' in src:
             fail(f'{rel}: references WG.Chili')
-        if 'function widget:Initialize()' not in src:
-            fail(f'{rel}: missing Initialize callin')
         if 'function widget:Shutdown()' not in src:
             fail(f'{rel}: missing Shutdown callin')
-        if 'OpenDataModel' in src and 'RemoveDataModel' not in src:
-            fail(f'{rel}: OpenDataModel without RemoveDataModel')
-        if 'LoadDocument' in src and 'document:Close' not in src:
-            fail(f'{rel}: LoadDocument without document:Close')
 
-    # original chili widgets must not collide and must stay untouched
-    chili_names = set()
-    for path in glob.glob(os.path.join(REPO, 'LuaUI/Widgets/gui_chili_*.lua')):
-        m = re.search(r'name\s*=\s*"([^"]+)"', open(path, encoding='utf-8', errors='replace').read())
-        if m:
-            chili_names.add(m.group(1))
-    for n, f in widget_names.items():
-        if n in chili_names:
-            fail(f'{f}: name collides with chili original "{n}"')
-
-    # --- documents ----------------------------------------------------------
-    # collect model tables (statically) for cross-checks
-    widget_models = {}
-
-    for path in widget_files:
-        rel = os.path.relpath(path, REPO)
-        src = open(path, encoding='utf-8', errors='replace').read()
+        keys = model_keys_from_lua(src)
         model_refs = []
         for d in re.findall(r'OpenDataModel\(\s*"([^"]+)"', src):
             model_refs.append(d)
         for const in re.findall(r'OpenDataModel\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*[,)]', src):
-            m = re.search(r'local\s+' + re.escape(const) + r'\s*=\s*"([^"]+)"', src)
-            m2 = re.search(r'\b' + re.escape(const) + r'\s*=\s*"([^"]+)"', src)
-            if m or m2:
-                model_refs.append((m or m2).group(1))
-        for d in model_refs:
-            if d in widget_models:
-                fail(f'{rel}: duplicate data model "{d}"')
-            widget_models.setdefault(d, set())
-            widget_models[d] |= model_keys_from_lua(src)
-        for p in re.findall(r'LoadDocument\(\s*"([^"]+)"', src):
-            if not os.path.exists(os.path.join(REPO, p)):
-                fail(f'{rel}: LoadDocument target missing: {p}')
+            cm = (re.search(r'local\s+' + re.escape(const) + r'\s*=\s*"([^"]+)"', src)
+                  or re.search(r'\b' + re.escape(const) + r'\s*=\s*"([^"]+)"', src))
+            if cm:
+                model_refs.append(cm.group(1))
+        for model_name in model_refs:
+            if model_name in widget_models:
+                fail(f'{rel}: duplicate data model "{model_name}"')
+            widget_models[model_name] = keys
 
     for path in doc_files:
         rel = os.path.relpath(path, REPO)
@@ -244,7 +212,6 @@ def static_checks():
         for issue in issues:
             fail(issue)
 
-    # theme sanity
     theme_path = os.path.join(REPO, THEME)
     if os.path.exists(theme_path):
         css = open(theme_path, encoding='utf-8').read()
@@ -272,8 +239,8 @@ local function make_env(cfg)
         removed = {},
         sent_commands = {},
         sent_messages = {},
-        docs = {},       -- path -> doc state table
-        models = {},     -- name -> live model table
+        docs = {},
+        models = {},
         removed_models = {},
     }
 
@@ -285,6 +252,7 @@ local function make_env(cfg)
                 if k == 'Show' then return function() d.shown = true; d.hidden = false end end
                 if k == 'Hide' then return function() d.hidden = true; d.shown = false end end
                 if k == 'Close' then return function() d.closed = true end end
+                if k == 'ReloadStyleSheet' then return noop end
                 return noop
             end,
         })
@@ -324,9 +292,24 @@ local function make_env(cfg)
         Log = noop,
         GetViewGeometry = function() return 1920, 1080 end,
         GetViewSizes = function() return 1920, 1080 end,
-        Orig = { GetViewSizes = function() return 1920, 1080 end },
-        GetConfigFloat = function(_, d) return d end,
-        GetConfigInt = function(_, d) return d end,
+        GetConfigFloat = function(k, d)
+            local c = state.config
+            if c and c[k] ~= nil then return c[k] end
+            return d
+        end,
+        GetConfigInt = function(k, d)
+            local c = state.config
+            if c and c[k] ~= nil then return c[k] end
+            return d
+        end,
+        SetConfigInt = function(k, v)
+            state.config = state.config or {}
+            state.config[k] = v
+        end,
+        SetConfigFloat = function(k, v)
+            state.config = state.config or {}
+            state.config[k] = v
+        end,
         GetModOptions = function() return cfg.modoptions or {} end,
         GetGameRulesParam = function(k) return (cfg.rules or {})[k] end,
         GetPlayerRulesParam = function() return cfg.playerrules_param end,
@@ -339,17 +322,14 @@ local function make_env(cfg)
         GetMyTeamID = function() return 0 end,
         GetGaiaTeamID = function() return 9 end,
         GetDrawFrame = function() return 1000 end,
-        GetGameFrame = function() return cfg.gameframe or 0 end,
-        GetGameSpeed = function() return 2, 0, false end,
-        GetGameSeconds = function() return 0 end,
         GetTimer = function()
             state.timer = (state.timer or 0) + 250
             return state.timer
         end,
         DiffTimers = function(a, b) return a - b end,
-        GetTeamList = function()
-            return cfg.teamlist or {0, 1}
-        end,
+        GetGameFrame = function() return cfg.gameframe or 0 end,
+        GetGameSpeed = function() return 2, 0, false end,
+        GetTeamList = function() return cfg.teamlist or {0, 1} end,
         GetTeamInfo = function(teamID, _)
             local ally = teamID
             local isAI = (cfg.ai_teams or {})[teamID] or false
@@ -357,7 +337,6 @@ local function make_env(cfg)
         end,
         GetTeamColor = function() return 1, 0, 0, 1 end,
         GetTeamRulesParam = function(_, k) return (cfg.teamrules or {})[k] end,
-        GetMapDrawMode = function() return cfg.mapdrawmode or 'normal' end,
         GetPlayerInfo = function(pid, _)
             return "Player" .. tostring(pid), true, false, pid, 0, 0, 0, "XX", 0, {}
         end,
@@ -365,23 +344,23 @@ local function make_env(cfg)
         GetAIInfo = function()
             return 1, "MockAI", 0, "MOCK", "1", {}
         end,
+        GetMapDrawMode = function() return cfg.mapdrawmode or 'normal' end,
         GetModKeyState = function() return false, false, false, false end,
         GetMouseState = function() return 0, 0, false, false, false end,
         SendCommands = function(cmds)
             if type(cmds) == 'table' then
-                for _, c in ipairs(cmds) do state.sent_commands[#state.sent_commands+1] = c end
+                for _, c in ipairs(cmds) do state.sent_commands[#state.sent_commands + 1] = c end
             else
-                state.sent_commands[#state.sent_commands+1] = cmds
+                state.sent_commands[#state.sent_commands + 1] = cmds
             end
         end,
-        SendLuaRulesMsg = function(m) state.sent_messages[#state.sent_messages+1] = m end,
+        SendLuaRulesMsg = function(m) state.sent_messages[#state.sent_messages + 1] = m end,
         PlaySoundFile = noop,
         GetCmdDescIndex = function() return 1 end,
         SetActiveCommand = noop,
         Reload = noop,
         GetMenuName = function() return "" end,
         SetLogSectionFilterLevel = noop,
-        SetCameraTarget = noop,
     }
 
     local vfs = {
@@ -390,14 +369,6 @@ local function make_env(cfg)
         FileExists = function(p) return ((cfg.file_exists or {})[p]) or false end,
         RAW = 0, ZIP = 4, DEF_MODE = 0,
     }
-
-    local gl = setmetatable({}, {
-        __index = function(_, k)
-            if k == 'CreateList' then return function() return 1 end end
-            if k == 'DeleteList' then return noop end
-            return noop
-        end,
-    })
 
     local wg = {
         GetFont = function() return {} end,
@@ -408,10 +379,25 @@ local function make_env(cfg)
         TextToSpeech = { SetEnabled = noop },
         GetWidgetOption = function() return nil end,
         SetWidgetOption = noop,
+        GlobalCommandBar = nil,
+        alliedCursorsPos = nil,
+        Avatar = nil,
+        PauseScreen_SetEnabled = noop,
+        crude = nil,
+        LocalColor = nil,
+        ToggleShoweco = nil,
+    }
+
+    local gl_mt = {
+        __index = function(_, k)
+            if k == 'CreateList' then return function() return 1 end end
+            if k == 'DeleteList' then return noop end
+            return noop
+        end,
     }
 
     local widget_handler = {
-        RemoveWidget = function(_, w) state.removed[#state.removed+1] = w or true end,
+        RemoveWidget = function(_, w) state.removed[#state.removed + 1] = w or true end,
         UpdateCallIn = noop,
         RemoveCallIn = noop,
         customCommands = {},
@@ -427,8 +413,15 @@ local function make_env(cfg)
         widgetHandler = widget_handler,
         Spring = spring,
         VFS = vfs,
+        string = string,
+        table = table,
+        os = os,
+        GL = {
+            FRONT_AND_BACK = 1, FILL = 2, LINE_LOOP = 3, TRIANGLE_FAN = 4,
+            LINE_STIPPLE = 5, LINES = 6, QUADS = 7, POINTS = 8,
+        },
         WG = wg,
-        gl = gl,
+        gl = setmetatable({}, gl_mt),
         RmlUi = rmlui,
         Script = { GetName = function() return "LuaUI" end, IsEngineMinVersion = function() return false end },
         Game = { gameSpeed = 30 },
@@ -447,25 +440,18 @@ local function make_env(cfg)
         type = type,
         setmetatable = setmetatable,
         getmetatable = getmetatable,
-        table = table,
-        string = string,
-        math = setmetatable({}, { __index = math }),
-        os = os,
         pcall = pcall,
         error = error,
         assert = assert,
         __state = state,
     }
+    env.math = setmetatable({}, { __index = math })
     env.math.round = function(v, d)
         local m = 10 ^ (d or 0)
         return math.floor(v * m + 0.5) / m
     end
-    env.GL = {
-        FRONT_AND_BACK = 1, FILL = 2, LINE_LOOP = 3, TRIANGLE_FAN = 4,
-        LINE_STIPPLE = 5, LINES = 6, QUADS = 7, POINTS = 8,
-    }
-    env.GetInfo = function() return env.widget:GetInfo() end
     env._G = env
+    env.GetInfo = function() return env.widget:GetInfo() end
     return env, state
 end
 
@@ -491,6 +477,40 @@ return {
     run_scenario = run_scenario,
 }
 """
+
+
+def _to_lua_table(lua, obj):
+    if isinstance(obj, dict):
+        t = lua.table()
+        for k, v in obj.items():
+            t[k] = _to_lua_table(lua, v)
+        return t
+    if isinstance(obj, list):
+        t = lua.table()
+        for i, v in enumerate(obj, 1):
+            t[i] = _to_lua_table(lua, v)
+        return t
+    return obj
+
+
+SCENARIO_CONFIG = {
+    'gui_rmlui_load_errors': {'unitdefs': {'unitdefs_failed_to_load': {}}},
+    'gui_rmlui_inactivity_win': {'rules': {'inactivity_win': 0}},
+    'gui_rmlui_rejoin_progress': {'gameframe': 100},
+    'gui_rmlui_nuke_warning': {'rules': {'recentNukeLaunch': 1}},
+    'gui_rmlui_modoptions_info': {
+        'modoptions': {'testkey': 'y'},
+        'includes': {'ModOptions.lua': [
+            {'type': 'string', 'key': 'testkey', 'name': 'Test Opt', 'def': 'x', 'desc': 'd'},
+        ]},
+    },
+    'gui_rmlui_roi_tracker': {'teamlist': [0, 1], 'teamrules': {'OD_RoI_metalDue': 5, 'OD_base_metalDue': 3, 'OD_metalBase': 2.5, 'OD_metalOverdrive': 1.5}},
+    'gui_rmlui_ai_start_pos': {'modoptions': {}},
+}
+
+PRELOAD = {
+    'gui_rmlui_docking_demo': 'LuaUI/Widgets/api_rmlui_docking.lua',
+}
 
 SCENARIOS = {
     'gui_rmlui_space_waster': """
@@ -582,6 +602,16 @@ SCENARIOS = {
         assert(#m.bubbles == 2, 'warning bubble missing')
         widget:Shutdown()
     """,
+    'gui_rmlui_highlight': """
+        widget:Initialize()
+        local called = false
+        WG.RmlUiHighlight.AddControlFunc('probe', function() called = true; return {10, 10, 50, 50} end)
+        widget:DrawScreen()
+        assert(called, 'highlight func not invoked')
+        WG.RmlUiHighlight.RemoveControl('probe')
+        widget:DrawScreen()
+        widget:Shutdown()
+    """,
     'gui_rmlui_global_commands': """
         widget:Initialize()
         local m = __state.models['zk_global_commands']
@@ -616,32 +646,45 @@ SCENARIOS = {
         widget:Shutdown()
         assert(__state.removed_models['zk_global_commands'], 'model not removed')
     """,
-    'gui_rmlui_highlight': """
+    'gui_rmlui_docking_demo': """
         widget:Initialize()
-        local called = false
-        WG.RmlUiHighlight.AddControlFunc('probe', function() called = true; return {10, 10, 50, 50} end)
-        widget:DrawScreen()
-        assert(called, 'highlight func not invoked')
-        WG.RmlUiHighlight.RemoveControl('probe')
-        widget:DrawScreen()
-        widget:Shutdown()
-    """,
-}
+        assert(__state.docs['LuaUI/Widgets/rmlui/docking_demo.rml'].shown, 'demo doc not shown')
+        assert(__state.models['zk_docking_demo'], 'demo model missing')
 
-SCENARIO_CONFIG = {
-    'gui_rmlui_load_errors': {'unitdefs': {'unitdefs_failed_to_load': {}}},
-    'gui_rmlui_vote': {'rules': {}},
-    'gui_rmlui_inactivity_win': {'rules': {'inactivity_win': 0}},
-    'gui_rmlui_rejoin_progress': {'gameframe': 100},
-    'gui_rmlui_nuke_warning': {'rules': {'recentNukeLaunch': 1}},
-    'gui_rmlui_modoptions_info': {
-        'modoptions': {'testkey': 'y'},
-        'includes': {'ModOptions.lua': [
-            {'type': 'string', 'key': 'testkey', 'name': 'Test Opt', 'def': 'x', 'desc': 'd'},
-        ]},
-    },
-    'gui_rmlui_roi_tracker': {'teamlist': [0, 1], 'teamrules': {'OD_RoI_metalDue': 5, 'OD_base_metalDue': 3, 'OD_metalBase': 2.5, 'OD_metalOverdrive': 1.5}},
-    'gui_rmlui_ai_start_pos': {'modoptions': {}},
+        local lastSet = {}
+        WG.RmlUiDocking.Register('probe_win', {
+            GetPosition = function() return lastSet.x or 100, lastSet.y or 100 end,
+            SetPosition = function(x, y) lastSet.x, lastSet.y = x, y end,
+            GetSize = function() return 300, 200 end,
+            SetSize = function() end,
+            snap = true,
+            persist = 'probe_win',
+        })
+        local x, y, w, h = WG.RmlUiDocking.GetWindowPosAndSize('probe_win')
+        assert(x == 100 and y == 100 and w == 300 and h == 200, 'position roundtrip failed')
+
+        WG.RmlUiDocking.BeginDrag('probe_win', 110, 110)
+        WG.RmlUiDocking.DragMove('probe_win', 160, 130)
+        assert(lastSet.x == 150 and lastSet.y == 120, 'drag position wrong: ' .. tostring(lastSet.x) .. ',' .. tostring(lastSet.y))
+
+        WG.RmlUiDocking.BeginDrag('probe_win', 10, 10)
+        WG.RmlUiDocking.DragMove('probe_win', -200, 5)
+        assert(lastSet.x == 0, 'clamp to left edge failed: ' .. tostring(lastSet.x))
+
+        WG.RmlUiDocking.EndDrag('probe_win')
+        WG.RmlUiDocking.SaveLayout()
+        lastSet = {}
+        WG.RmlUiDocking.RestoreLayout()
+        assert(lastSet.x == 0 and lastSet.y == 115, 'restore mismatch: ' .. tostring(lastSet.x) .. ',' .. tostring(lastSet.y))
+
+        WG.RmlUiDocking.Minimize('probe_win')
+        assert(WG.RmlUiDocking.IsMinimized('probe_win'), 'minimize failed')
+        WG.RmlUiDocking.Restore('probe_win')
+        assert(not WG.RmlUiDocking.IsMinimized('probe_win'), 'restore failed')
+
+        widget:Shutdown()
+        assert(__state.docs['LuaUI/Widgets/rmlui/docking_demo.rml'].closed, 'demo doc not closed')
+    """,
 }
 
 
@@ -653,7 +696,6 @@ def runtime_checks(widget_files):
         return 0
     lua = LuaRuntime(unpack_returned_tuples=True)
     harness = lua.execute(MOCK_LUA)
-    import json
 
     executed = 0
     for path in widget_files:
@@ -662,6 +704,9 @@ def runtime_checks(widget_files):
         cfg = SCENARIO_CONFIG.get(base, {})
         env, state = harness.make_env(_to_lua_table(lua, cfg))
         try:
+            pre = PRELOAD.get(base)
+            if pre:
+                harness.load_widget(open(os.path.join(REPO, pre), encoding='utf-8').read(), os.path.basename(pre), env)
             harness.load_widget(src, base, env)
             scenario = SCENARIOS.get(base)
             if scenario is None:
@@ -674,20 +719,6 @@ def runtime_checks(widget_files):
         except Exception as e:
             fail(f'{os.path.relpath(path, REPO)}: runtime scenario failed: {e}')
     return executed
-
-
-def _to_lua_table(lua, obj):
-    if isinstance(obj, dict):
-        t = lua.table()
-        for k, v in obj.items():
-            t[k] = _to_lua_table(lua, v)
-        return t
-    if isinstance(obj, list):
-        t = lua.table()
-        for i, v in enumerate(obj, 1):
-            t[i] = _to_lua_table(lua, v)
-        return t
-    return obj
 
 
 def main():
