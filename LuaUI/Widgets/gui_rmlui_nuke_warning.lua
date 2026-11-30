@@ -126,6 +126,14 @@ local function languageChanged ()
 end
 
 function widget:Shutdown()
+	if document then
+		document:Close()
+		document = nil
+	end
+	if rmlContext and dm then
+		rmlContext:RemoveDataModel(MODEL_NAME)
+		dm = nil
+	end
 	WG.ShutdownTranslation(GetInfo().name)
 end
 

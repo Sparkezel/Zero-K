@@ -68,7 +68,7 @@ end
 -------------------------------------------------------------------------------------
 -- Initialization and removal
 
-function widget:GameFrame()
+function widget:Shutdown()
 	if document then
 		document:Close()
 		document = nil
@@ -77,6 +77,10 @@ function widget:GameFrame()
 		rmlContext:RemoveDataModel(MODEL_NAME)
 		dm = nil
 	end
+end
+
+function widget:GameFrame()
+	self:Shutdown()
 	widgetHandler:RemoveWidget(widget)
 end
 
