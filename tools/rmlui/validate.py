@@ -532,7 +532,24 @@ local function make_env(cfg)
         customCommands = {},
         orderList = {},
         knownWidgets = {},
-        actionHandler = { AddAction = noop, RemoveAction = noop },
+        actionHandler = {
+            AddAction = function(_, name, fn, data, types)
+                state.actions = state.actions or {}
+                state.actions[name] = fn
+                return true
+            end,
+            RemoveAction = function(_, name)
+                if state.actions then state.actions[name] = nil end
+            end,
+        },
+        AddAction = function(_, name, fn, data, types)
+            state.actions = state.actions or {}
+            state.actions[name] = fn
+            return true
+        end,
+        RemoveAction = function(_, name)
+            if state.actions then state.actions[name] = nil end
+        end,
         GetViewSizes = function() return 1920, 1080 end,
         widgets = {},
     }
@@ -886,6 +903,9 @@ SCENARIO_CONFIG = {
             'metal': {'curr': 500, 'stor': 2000, 'inco': 15},
             'energy': {'curr': 900, 'stor': 3000, 'inco': 30},
         },
+    },
+    'gui_rmlui_draw_blocker': {
+        'playerlist': [0, 1],
     },
     'gui_rmlui_facpanel': {
         'teamlist': [0],
@@ -1567,6 +1587,25 @@ SCENARIOS = {
         widget:Shutdown()
         assert(__state.removed_models['zk_spec_panels'], 'model not removed')
         assert(__state.docs['LuaUI/Widgets/rmlui/spectator_panels.rml'].closed, 'doc not closed')
+    """,
+    'gui_rmlui_draw_blocker': """
+        widget:Initialize()
+        assert(not __state.docs['LuaUI/Widgets/rmlui/draw_blocker.rml'].shown, 'gui should start hidden')
+        assert(widget:MapDrawCmd(0, 'point', 1, 2, 3) ~= true, 'should start unblocked')
+        for i = 1, 60 do widget:MapDrawCmd(0, 'point', 1, 2, 3) end
+        widget:Update(2)
+        assert(widget:MapDrawCmd(0, 'point', 1, 2, 3) == true, 'spamming should block the player')
+        local toggle = __state.actions['mapdrawgui']
+        assert(toggle, 'mapdrawgui action not registered')
+        toggle()
+        assert(__state.docs['LuaUI/Widgets/rmlui/draw_blocker.rml'].shown, 'gui should show')
+        local m = __state.models['zk_draw_blocker']
+        assert(#m.rows >= 1, 'rows not populated')
+        assert(tostring(m.rows[1].name) == 'Player0', 'row name wrong: ' .. tostring(m.rows[1].name))
+        toggle()
+        assert(__state.docs['LuaUI/Widgets/rmlui/draw_blocker.rml'].hidden, 'gui should hide')
+        widget:Shutdown()
+        assert(__state.removed_models['zk_draw_blocker'], 'model not removed')
     """,
     'gui_rmlui_facpanel': """
         widget:Initialize()

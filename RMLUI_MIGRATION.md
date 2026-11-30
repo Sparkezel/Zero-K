@@ -78,7 +78,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_highlight_unit_gl4.lua | 264 | n/a | only reads WG.Chili.Screen0 for hit-testing; works unchanged under RmlUi (Screen0 read is guarded) |
 | map_edge_barrier.lua | 257 | n/a | no chili usage (raw GL draw) |
 | map_edge_extension.lua | 612 | n/a | no chili usage (raw GL draw) |
-| map_draw_blocker.lua | 414 | pending | |
+| map_draw_blocker.lua | 414 | ported | gui_rmlui_draw_blocker.lua + rmlui/draw_blocker.rml (traffic window dropped: was disabled in original) |
 | map_external_grid.lua | 371 | n/a | no chili usage (raw GL draw) |
 | gui_unit_target_command_helper.lua | 261 | n/a | only reads WG.Chili.Screen0 for hit-testing; works unchanged under RmlUi |
 | gui_selection_modkeys.lua | 343 | n/a | only reads WG.Chili.Screen0.activeControl; works unchanged under RmlUi |
