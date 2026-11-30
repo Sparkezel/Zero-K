@@ -361,6 +361,7 @@ local function make_env(cfg)
         GetUnitIsDead = function(unitID) return cfg.unit_dead or false end,
         GetUnitIsStunned = function(unitID) return cfg.unit_stunned or false, false, false end,
         GetUnitResources = function(unitID) return 0, 0, 0, 0 end,
+        GetReplayLength = function() return cfg.replay_length or 0 end,
         GetTeamStatsHistory = function(teamID, from, to)
             local out = {}
             local fromB = from or 0
@@ -491,6 +492,7 @@ local function make_env(cfg)
         end,
         UpdateCallIn = noop,
         RemoveCallIn = noop,
+        RemoveWidgetCallIn = function(_, name) state.removed_callins = state.removed_callins or {}; state.removed_callins[name] = true end,
         customCommands = {},
         orderList = {},
         knownWidgets = {},
@@ -812,6 +814,7 @@ SCENARIO_CONFIG = {
         },
     },
     'gui_rmlui_mission_objectives': {'file_exists': {'mission.lua': True}},
+    'gui_rmlui_replay_controls': {'replay': True, 'replay_length': 300, 'gameframe': 0},
     'gui_rmlui_resource_bars': {
         'teamlist': [0],
         'rules': {
@@ -1399,6 +1402,43 @@ SCENARIOS = {
         widget:Shutdown()
         assert(__state.removed_models['zk_field_factory'], 'model not removed')
         assert(__state.docs['LuaUI/Widgets/rmlui/field_factory.rml'].closed, 'doc not closed')
+    """,
+    'gui_rmlui_replay_controls': """
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/replay_controls.rml'].shown, 'replay controls not shown')
+        local m = __state.models['zk_replay_controls']
+        assert(#m.speed_buttons == 6, 'expected 6 speed buttons, got ' .. tostring(#m.speed_buttons))
+        assert(m.skip_visible == true, 'skip button should show at frame 0')
+        assert(m.play_label == 'pause', 'initial play label wrong: ' .. tostring(m.play_label))
+
+        m.click_speed(3)
+        local cmds = __state.sent_commands
+        assert(cmds[#cmds] == 'setmaxspeed 50', 'max speed reset missing: ' .. tostring(cmds[#cmds]))
+        assert(m.speed_buttons[3].selected == true, 'speed button not selected')
+
+        m.click_playpause()
+        assert(m.play_label == 'play', 'pause label wrong')
+        local found = false
+        for _, c in ipairs(cmds) do
+            if c == 'pause 1' then found = true end
+        end
+        assert(found, 'pause command not sent')
+
+        m.click_skip()
+        found = false
+        for _, c in ipairs(cmds) do
+            if c == 'forcestart' then found = true end
+        end
+        assert(found, 'forcestart not sent')
+
+        widget:AddConsoleMessage({text = 'Beginning demo playback'})
+        widget:GameFrame(1)
+        assert(m.skip_visible == false, 'skip button should hide after frame 1')
+        widget:GameFrame(100)
+        assert(m.speed_fill == '1%', 'speed fill wrong: ' .. tostring(m.speed_fill))
+
+        widget:Shutdown()
+        assert(__state.removed_models['zk_replay_controls'], 'model not removed')
     """,
     'gui_rmlui_resource_bars': """
         widget:Initialize()

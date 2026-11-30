@@ -28,7 +28,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_roi_tracker.lua | 199 | ported | gui_rmlui_roi_tracker.lua + rmlui/roi_tracker.rml |
 | gui_chili_display_keys.lua | 421 | ported | gui_rmlui_display_keys.lua + rmlui/display_keys.rml |
 | gui_pauseScreen.lua | 425 | n/a | no chili usage (raw GL draw) |
-| gui_replay_controls.lua | 431 | pending | |
+| gui_replay_controls.lua | 431 | ported | `gui_rmlui_replay_controls.lua` + `rmlui/replay_controls.rml` — speed buttons with selection, pause/play, skip-pregame (forcestart/skip commands, demo-start detection), replay progress bar, auto-pause logic; click-to-seek + hover-time on the progress bar dropped (chili mouse-position math; note in ledger) |
 | gui_chili_chicken.lua | 558 | ported | gui_rmlui_chicken.lua + rmlui/chicken.rml (rules polling, anger/aggression colors, wave messages as data-bound overlay; gl wave-text animation replaced by document overlay) | |
 | gui_chili_global_commands.lua | 555 | ported | gui_rmlui_global_commands.lua + rmlui/global_commands.rml (WG.GlobalCommandBar.AddCommand kept; team-color combobox approximated as a cycle button; epicmenu meta-click kept via data-click meta dispatch) | |
 | gui_chili_chatbubbles.lua | 649 | ported | gui_rmlui_chatbubbles.lua + rmlui/chatbubbles.rml |
