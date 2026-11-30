@@ -792,6 +792,7 @@ SCENARIO_CONFIG = {
             302: {'id': 302, 'name': 'cortexsolar', 'humanName': 'Solar Collector', 'metalCost': 75, 'customParams': {}},
         },
     },
+    'gui_rmlui_mission_objectives': {'file_exists': {'mission.lua': True}},
 }
 
 PRELOAD = {
@@ -1365,6 +1366,42 @@ SCENARIOS = {
         widget:Shutdown()
         assert(__state.removed_models['zk_field_factory'], 'model not removed')
         assert(__state.docs['LuaUI/Widgets/rmlui/field_factory.rml'].closed, 'doc not closed')
+    """,
+    'gui_rmlui_mission_objectives': """
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/mission_objectives.rml'].shown, 'document not shown')
+        local m = __state.models['zk_mission_objectives']
+        assert(__state.globals['MissionObjectivesFromSynced'], 'synced global not registered')
+
+        __state.globals['MissionObjectivesFromSynced']({
+            {id = 'a', title = 'Kill Picasso', description = 'desc a', status = 'incomplete', unitsOrPositions = {100}},
+            {id = 'b', title = 'Start the Game', description = 'desc b', status = 'complete'},
+        })
+        assert(#m.objectives == 2, 'expected 2 objectives, got ' .. tostring(#m.objectives))
+        assert(m.objectives[1].title == 'Kill Picasso', 'title mismatch: ' .. tostring(m.objectives[1].title))
+        assert(m.unread == true, 'objectives should be unread')
+
+        m.click_objective(1)
+        assert(__state.camera_target and __state.camera_target[1] == 100, 'camera not moved to objective unit')
+
+        WG.ModifyObjective('a', nil, '', nil, 'failed')
+        assert(tostring(m.objectives[1].status_img):find('fire_hold'), 'failed icon not applied: ' .. tostring(m.objectives[1].status_img))
+
+        WG.AddObjective('c', 'Third', 'desc c', {100, 200}, 'incomplete')
+        assert(#m.objectives == 3, 'add objective failed')
+
+        m.toggle_open()
+        assert(m.open == true and m.unread == false, 'open should clear unread')
+        m.minimize()
+        assert(m.open == false, 'minimize failed')
+
+        WG.RemoveObjective('b')
+        assert(#m.objectives == 2, 'remove objective failed')
+
+        widget:UnitDestroyed(100)
+        widget:Shutdown()
+        assert(__state.removed_models['zk_mission_objectives'], 'model not removed')
+        assert(__state.docs['LuaUI/Widgets/rmlui/mission_objectives.rml'].closed, 'doc not closed')
     """,
 }
 
