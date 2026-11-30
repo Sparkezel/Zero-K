@@ -37,7 +37,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_chili_crudeplayerlist.lua | 750 | ported | gui_rmlui_crudeplayerlist.lua + rmlui/crudeplayerlist.rml |
 | gui_chili_crudeplayerlist_old.lua | 992 | n/a (legacy copy, delete with chili) | |
 | gui_chili_resource_bars.lua | 786 | ported | `gui_rmlui_resource_bars.lua` + `rmlui/resource_bars.rml` — full team-econ aggregation with overdrive/waste math, stall/excess blink via data-bound colors, reserve overlays + `mreserve:/ereserve:` messages and WG.*StorageReserve contract, worker-usage bar, detailed tooltips (chili color escapes dropped from Format) |
-| gui_chili_gesture_menu.lua | 814 | pending | |
+| gui_chili_gesture_menu.lua | 814 | n/a | no chili usage (raw GL marking menu, name is legacy only) |
 | gui_chili_cheats.lua | 973 | pending | |
 | gui_chili_endgamewindow.lua | 683 | ported | `gui_rmlui_endgamewindow.lua` + `rmlui/endgame_window.rml` — Awards/Statistics/APM tabs, award rows, APM rows, grouped bar chart for stats, exit-to-lobby; `WG.awardList` read and endgame caption/timer logic kept |
 | gui_savegame.lua | 603 | ported | `gui_rmlui_savegame.lua` + `rmlui/savegame.rml` — save/load window as one document with mode flag; `WG.SaveGame.CreateSaveWindow/CreateLoadWindow` contract, autosave GameFrame timer, `MatchmakerAutosaveRequired` handler and load/save/delete confirmations preserved; delete/overwrite confirm uses a built-in confirm overlay (WG.crude.MakeExitConfirmWindow is still stubbed in the epicmenu port); original's accidental-global `path` fixed |
