@@ -8,6 +8,14 @@ that exposes `RmlUi` in LuaUI (Recoil >= 2026.06).
 
 Statuses: `ported` (RmlUi version exists), `pending`, `n/a` (no port needed).
 
+## Validation
+
+`python3 tools/rmlui/validate.py` runs two stages over every port:
+1. **Static**: Lua syntax, widget conventions (opt-in, no WG.Chili, document/model cleanup pairing), RML well-formedness, `@import`/`LoadDocument` path resolution, RCSS property sanity, and cross-checks that every `data-*` binding, `{{key}}`, `data-for` source and event function exists inside a `data-model` scope opened by a widget.
+2. **Runtime** (via `lupa`): each widget is executed in a real Lua VM against a mock engine (RmlUi/Spring/VFS/WG/gl), driving `Initialize`, message/keyboard/Update callins and `Shutdown`, with assertions on the data-model state the UI would render.
+
+CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot prove engine-side behavior (actual RmlUi rendering, input routing, the RmlSolLua element-geometry bindings) — that still requires one in-game pass on Recoil >= 2026.06.
+
 | Chili source | LOC | Status | RmlUi port |
 |---|---|---|---|
 | gui_chili_vote.lua | 328 | ported | gui_rmlui_vote.lua + rmlui/vote.rml |
