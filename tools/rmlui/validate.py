@@ -363,8 +363,9 @@ local function make_env(cfg)
         SetLogSectionFilterLevel = noop,
     }
 
+    local callable_empty = setmetatable({}, { __call = function() return {} end })
     local vfs = {
-        Include = function(path) return (cfg.includes or {})[path] or {} end,
+        Include = function(path) return (cfg.includes or {})[path] or callable_empty end,
         DirList = function() return {} end,
         FileExists = function(p) return ((cfg.file_exists or {})[p]) or false end,
         RAW = 0, ZIP = 4, DEF_MODE = 0,
@@ -424,7 +425,8 @@ local function make_env(cfg)
         gl = setmetatable({}, gl_mt),
         RmlUi = rmlui,
         Script = { GetName = function() return "LuaUI" end, IsEngineMinVersion = function() return false end },
-        Game = { gameSpeed = 30 },
+        LUAUI_DIRNAME = "LuaUI/",
+        Game = { gameSpeed = 30, modDesc = "", version = "mock" },
         CMD = { SET_FERRY = 31459, RETREAT_ZONE = 31460, ATTACK = 21 },
         CMDTYPE = { ICON_MAP = 10 },
         LOG = { ERROR = 2, WARNING = 1, INFO = 0 },
@@ -645,6 +647,47 @@ SCENARIOS = {
         assert(#m.buttons == 6, 'AddCommand did not extend the bar')
         widget:Shutdown()
         assert(__state.removed_models['zk_global_commands'], 'model not removed')
+    """,
+    'gui_rmlui_epicmenu': """
+        local changeCalls = 0
+        widgetHandler.widgets[1] = {
+            whInfo = {name = 'TestWidget'},
+            options_path = 'Settings/HUD Panels/Nuke Warning',
+            options_order = {'testToggle', 'testNum', 'testList'},
+            options = {
+                testToggle = {name = 'Test Toggle', desc = 'Toggles testing', type = 'bool', value = false, OnChange = function(self) changeCalls = changeCalls + 1 end},
+                testNum = {name = 'Test Num', desc = 'Number', type = 'number', value = 5, min = 0, max = 10, step = 1, OnChange = function(self) end},
+                testList = {name = 'Test List', desc = 'List', type = 'list', value = 'a', items = {{key = 'a', name = 'Alpha'}, {key = 'b', name = 'Beta'}}, OnChange = function(self) end},
+            },
+        }
+        widget:Initialize()
+        local m = __state.models['zk_epicmenu']
+        assert(m, 'epic menu model missing')
+
+        WG.crude.OpenPath('Settings/HUD Panels/Nuke Warning')
+        assert(__state.docs['LuaUI/Widgets/rmlui/epicmenu.rml'].shown, 'menu not shown')
+        assert(#m.options == 3, 'expected 3 options, got ' .. tostring(#m.options))
+        assert(m.title == 'Nuke Warning', 'title mismatch: ' .. tostring(m.title))
+        assert(m.has_back == true, 'back should be available')
+
+        m.click_option(m.options[1].id)
+        assert(m.options[1].checked == true, 'bool toggle failed')
+        assert(m.options[1].value_text == 'On', 'bool text failed: ' .. tostring(m.options[1].value_text))
+        assert(changeCalls == 1, 'OnChange not called')
+
+        m.option_step(m.options[2].id, 1)
+        assert(m.options[2].value_text == '6', 'number step failed: ' .. tostring(m.options[2].value_text))
+        for _ = 1, 6 do m.option_step(m.options[2].id, 1) end
+        assert(m.options[2].value_text == '10', 'number clamp failed: ' .. tostring(m.options[2].value_text))
+
+        m.option_step(m.options[3].id, 1)
+        assert(m.options[3].value_text == 'Beta', 'list cycle failed: ' .. tostring(m.options[3].value_text))
+
+        m.back()
+        m.close()
+        assert(not __state.docs['LuaUI/Widgets/rmlui/epicmenu.rml'].shown, 'menu not closed')
+        widget:Shutdown()
+        assert(__state.removed_models['zk_epicmenu'], 'model not removed')
     """,
     'gui_rmlui_docking_demo': """
         widget:Initialize()
