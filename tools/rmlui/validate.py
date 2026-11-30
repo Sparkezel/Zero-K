@@ -123,7 +123,10 @@ def walk_dom(node, model_stack, loop_vars, widget_models, doc_path, issues):
                 bound_keys.append(value.strip())
 
             for k in bound_keys:
-                root = k.split('.')[0].strip()
+                # values may be predicate expressions (e.g. "flag == false"):
+                # validate the first referenced identifier
+                ident = re.search(r'[A-Za-z_][A-Za-z0-9_]*', k)
+                root = (ident.group(0) if ident else k).split('.')[0].strip()
                 if not model_stack:
                     issues.append(f'{doc_path}: binding "{name}" outside any data-model scope')
                     continue
@@ -971,6 +974,58 @@ PRELOAD = {
 }
 
 SCENARIOS = {
+    'gui_rmlui_proconsole2': """
+        widget:Initialize()
+        local m = __state.models['zk_pro_console']
+        assert(m, 'model not registered')
+
+        -- chat message: name column + stripped text in chat and backlog
+        widget:AddConsoleMessage({ msgtype = 'player_to_allies', playername = 'Player0',
+            argument = 'hello team', text = '<Player0> Allies: hello', source = 'ally', priority = 0 })
+        assert(#m.chat_lines == 1 and #m.backchat_lines == 1, 'chat line not added to both streams')
+        local line = m.chat_lines[1]
+        assert(line.name == 'Player0', 'name column wrong: ' .. tostring(line.name))
+        assert(line.text == 'Allies: hello', 'player prefix not stripped: ' .. tostring(line.text))
+        assert(line.name_color and line.name_color:find('rgba', 1, true), 'name color missing')
+
+        -- dedupe keeps one line and prefixes the counter
+        widget:AddConsoleMessage({ msgtype = 'player_to_allies', playername = 'Player0',
+            argument = 'hello team', text = '<Player0> Allies: hello', source = 'ally', priority = 0 })
+        assert(#m.chat_lines == 1, 'dedupe added a line')
+        assert(m.chat_lines[1].dup == 2, 'dup not incremented')
+        assert(m.chat_lines[1].text == '2x Allies: hello', 'dedupe prefix missing: ' .. tostring(m.chat_lines[1].text))
+
+        -- log spam routes to the console stream, not chat; hidden by hideLog default
+        widget:AddConsoleMessage({ msgtype = 'other', argument = 'some spam', text = 'some spam', source = 'other', priority = 0 })
+        assert(#m.chat_lines == 1, 'spam wrongly went to chat')
+        assert(#m.console_lines == 0, 'spam should be hidden by hideLog')
+        options.hideLog.value = false
+        options.hideLog.OnChange()
+        assert(#m.console_lines == 1, 'spam missing from console stream after hideLog off')
+
+        -- engine info is chat-classified
+        widget:AddConsoleMessage({ msgtype = 'other', argument = 'Speed set to 10', text = 'Speed set to 10', source = 'other', priority = 0 })
+        assert(#m.chat_lines == 2, 'engine info missing from chat')
+
+        -- map label via MapDrawCmd, clickable to camera
+        widget:MapDrawCmd(0, 'point', 100, 50, 200, 'mex here')
+        local lab = m.chat_lines[#m.chat_lines]
+        assert(lab.ispoint, 'label missing ispoint flag')
+        m.lineClick(lab.id)
+        assert(__state.camera_target and __state.camera_target[1] == 100, 'label click did not move camera')
+
+        -- chat fades out, backlog persists
+        for i = 1, 25 do widget:Update(1) end
+        assert(#m.chat_lines == 0, 'chat lines did not fade out, got ' .. #m.chat_lines)
+        assert(#m.backchat_lines >= 3, 'backlog did not persist')
+
+        m.toggleBacklog()
+        assert(m.backlog_shown == true, 'backlog toggle failed')
+
+        widget:Shutdown()
+        assert(__state.removed_models['zk_pro_console'], 'model not removed')
+    """,
+
     'gui_rmlui_chat': """
         widget:Initialize()
         local m = __state.models['zk_chat_console']

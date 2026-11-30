@@ -49,7 +49,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_chili_chat2_1.lua | 1086 | ported | gui_rmlui_chat + rmlui/chat.rml, built on the extracted logic core api_rmlui_chat_core.lua (message rules, output-format selection, highlight/hide/chat-info classification, $var/#color substitution; core tested by tools/rmlui/test_chat_core.py). Per-message colored segments via nested data-for; dedupe counter, clickable point/label lines via SetCameraTarget, WG.chat show/hide contract, autohide, default-ally-chat KeyPress kept. Dropped: engine input-text repositioning (inputtextgeo) and LocalColor listeners; options under Settings/HUD Panels/Chat (RmlUi Console) |
 | gui_chili_keyboardmenu.lua | 1307 | pending | |
 | gui_chili_minimap.lua | 1300 | pending | |
-| gui_chili_proconsole2.lua | 1614 | pending | |
+| gui_chili_proconsole2.lua | 1614 | ported | gui_rmlui_proconsole2 + rmlui/proconsole.rml - reuses api_rmlui_chat_core.lua for classification (highlight/hide/chat-info); chat + persistent backlog streams with fading lines (data-bound opacity), name column with team colors, single message color per type (proconsole's own GetColor), clickable flag lines, debug console stream behind enableConsole-style model flag, dedupe per stream, MapDrawCmd points. Dropped: engine inputtext repositioning, font-size/background/opacity options (CSS-defined), changeFont/enableSwap/mousewheel options |
 | gui_chili_proconsole_test.lua | 1839 | n/a (dev test copy of proconsole) | |
 | gui_chili_share.lua | 1639 | pending | |
 | gui_chili_deluxeplayerlist.lua | 1688 | pending | |
