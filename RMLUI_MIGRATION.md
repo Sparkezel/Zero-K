@@ -58,7 +58,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_chili_core_selector.lua | 2064 | pending | |
 | gui_chili_integral_menu.lua | 2882 | pending | |
 | gui_chili_selections_and_cursortip.lua | 3172 | pending | |
-| gui_epicmenu.lua | 3584 | pending | |
+| gui_epicmenu.lua | 3584 | partial | gui_rmlui_epicmenu.lua + rmlui/epicmenu.rml (shell + options registry + WG.crude service API + bool/number/list/button editing; deferred: keybind capture UI, search, flags, help, widget list, main-panel button grid, exit-confirm window, i18n, skins) | |
 | gui_contextmenu.lua | 2329 | pending | |
 | cmd_field_factory.lua | 309 | pending | |
 | cmd_mex_placement.lua | 1421 | pending | |
