@@ -337,6 +337,11 @@ local function make_env(cfg)
         end,
         GetTeamColor = function() return 1, 0, 0, 1 end,
         GetTeamRulesParam = function(_, k) return (cfg.teamrules or {})[k] end,
+        GetUnitRulesParam = function(unitID, k) return (cfg.unitrules or {})[k] end,
+        GetUnitHealth = function(unitID)
+            local hp = cfg.unit_health or 100
+            return hp, hp, hp, hp, 1
+        end,
         GetPlayerInfo = function(pid, _)
             return "Player" .. tostring(pid), true, false, pid, 0, 0, 0, "XX", 0, {}
         end,
@@ -355,9 +360,14 @@ local function make_env(cfg)
         SetSoundStreamVolume = noop,
         Utilities = {
             GetHumanName = function(def) return (def and def.humanName) or 'UnknownUnit' end,
+            GetUnitCost = function(unitID, unitDefID) return cfg.unit_cost or 100 end,
             tobool = function(v) return v == '1' or v == true end,
             IsNanOrInf = function(v) return v ~= v end,
-            Gametype = { IsSinglePlayer = function() return (cfg.singleplayer ~= false) end },
+            Gametype = {
+                IsSinglePlayer = function() return (cfg.singleplayer ~= false) end,
+                isFFA = function() return cfg.is_ffa or false end,
+                isSandbox = function() return cfg.is_sandbox or false end,
+            },
         },
         GetModKeyState = function() return false, false, false, false end,
         GetMouseState = function() return 0, 0, false, false, false end,
@@ -449,6 +459,9 @@ local function make_env(cfg)
         CMDTYPE = { ICON_MAP = 10 },
         LOG = { ERROR = 2, WARNING = 1, INFO = 0 },
         UnitDefNames = cfg.unitdefs or {},
+        UnitDefs = cfg.UnitDefs or setmetatable({}, {
+            __index = function() return {customParams = {}} end,
+        }),
         include = function(path) return (cfg.includes or {})[path] or {} end,
         unpack = table.unpack,
         print = print,
@@ -459,6 +472,9 @@ local function make_env(cfg)
         tonumber = tonumber,
         type = type,
         setmetatable = setmetatable,
+        rawset = rawset,
+        rawget = rawget,
+        rawequal = rawequal,
         getmetatable = getmetatable,
         loadfile = loadfile,
         io = io,
@@ -603,6 +619,10 @@ SCENARIO_CONFIG = {
         }},
     },
     'gui_rmlui_ai_start_pos': {'modoptions': {}},
+    'gui_rmlui_attrition_counter': {
+        'rules': {'allyteam_long_name_0': 'West', 'allyteam_long_name_1': 'East'},
+        'teamlist': [0, 1],
+    },
 }
 
 PRELOAD = {
@@ -897,6 +917,36 @@ SCENARIOS = {
 
         widget:Shutdown()
         assert(__state.docs['LuaUI/Widgets/rmlui/docking_demo.rml'].closed, 'demo doc not closed')
+    """,
+    'gui_rmlui_attrition_counter': """
+        WG.GlobalCommandBar = { AddCommand = function(icon, tip, fn)
+            __state.gc_toggle = fn
+            return {tooltip = ''}
+        end }
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/attrition_counter.rml'].shown, 'panel not shown')
+        local m = __state.models['zk_attrition_counter']
+        assert(m.self_name == 'West', 'self name mismatch: ' .. tostring(m.self_name))
+        assert(m.other_name == 'East', 'other name mismatch: ' .. tostring(m.other_name))
+        assert(m.rate_text == '---', 'initial rate wrong: ' .. tostring(m.rate_text))
+
+        widget:UnitDestroyed(1, 1, 1)
+        widget:GameFrame(1)
+        assert(m.own_units == 1, 'own kills not counted: ' .. tostring(m.own_units))
+        assert(m.other_units == 0, 'other kills should be 0: ' .. tostring(m.other_units))
+        assert(m.rate_text == 'PWN!', 'rate wrong: ' .. tostring(m.rate_text))
+        assert(m.own_metal == '/ 100', 'metal wrong: ' .. tostring(m.own_metal))
+        assert(tostring(m.self_tip):find('Units Lost'), 'tooltip missing')
+
+        assert(__state.gc_toggle, 'global command toggle missing')
+        __state.gc_toggle()
+        assert(__state.docs['LuaUI/Widgets/rmlui/attrition_counter.rml'].hidden, 'toggle did not hide')
+        __state.gc_toggle()
+        assert(__state.docs['LuaUI/Widgets/rmlui/attrition_counter.rml'].shown, 'toggle did not show')
+
+        widget:Shutdown()
+        assert(__state.removed_models['zk_attrition_counter'], 'model not removed')
+        assert(__state.docs['LuaUI/Widgets/rmlui/attrition_counter.rml'].closed, 'doc not closed')
     """,
 }
 
