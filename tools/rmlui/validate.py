@@ -239,6 +239,7 @@ local function make_env(cfg)
         removed = {},
         sent_commands = {},
         sent_messages = {},
+        sent_menu_messages = {},
         docs = {},
         models = {},
         removed_models = {},
@@ -361,6 +362,11 @@ local function make_env(cfg)
         Utilities = {
             GetHumanName = function(def) return (def and def.humanName) or 'UnknownUnit' end,
             GetUnitCost = function(unitID, unitDefID) return cfg.unit_cost or 100 end,
+            GetDescription = function() return 'mock description' end,
+            getMovetype = function() return 2 end,
+            TableEcho = noop,
+            CustomKeyToUsefulTable = function(s) return (cfg.customkeys or {})[s] or {needInit = true} end,
+            UsefulTableToCustomKey = function(t) return 'encoded' end,
             tobool = function(v) return v == '1' or v == true end,
             IsNanOrInf = function(v) return v ~= v end,
             Gametype = {
@@ -379,6 +385,7 @@ local function make_env(cfg)
             end
         end,
         SendLuaRulesMsg = function(m) state.sent_messages[#state.sent_messages + 1] = m end,
+        SendLuaMenuMsg = function(m) state.sent_menu_messages[#state.sent_menu_messages + 1] = m end,
         PlaySoundFile = noop,
         GetCmdDescIndex = function() return 1 end,
         SetActiveCommand = noop,
@@ -404,6 +411,7 @@ local function make_env(cfg)
         TextToSpeech = { SetEnabled = noop },
         GetWidgetOption = function() return nil end,
         SetWidgetOption = noop,
+        SetMinimapVisibility = noop,
         GlobalCommandBar = nil,
         alliedCursorsPos = nil,
         Avatar = nil,
@@ -622,6 +630,44 @@ SCENARIO_CONFIG = {
     'gui_rmlui_attrition_counter': {
         'rules': {'allyteam_long_name_0': 'West', 'allyteam_long_name_1': 'East'},
         'teamlist': [0, 1],
+    },
+    'gui_rmlui_rogue_rewards': {
+        'modoptions': {'rk_enabled': '1', 'rk_post_game_only': '1', 'rk_galaxy': 'galaxy_encoded',
+                       'rk_battle_planet': 0, 'start_script': 'script_encoded'},
+        'teamrules': {
+            'rk_loadout': 'loadout_encoded',
+            'rk_reward_name_1': 'unlock_mex',
+            'rk_reward_display_count_1': 2,
+            'rk_reward_option_1_1': 'staticmex',
+            'rk_reward_option_1_2': 'energysolar',
+        },
+        'customkeys': {
+            'galaxy_encoded': {'planets': [
+                {'humanName': 'Planet A', 'map': 'MapA', 'pos': [0.2, 0.1]},
+                {'humanName': 'Planet B', 'map': 'MapB', 'pos': [0.6, 0.4], 'state': 1},
+            ]},
+            'script_encoded': {'modoptions': {}, 'team0': {}, 'team1': {}},
+        },
+        'includes': {
+            'LuaRules/Configs/RogueK/reward_defs.lua': {
+                'flatRewards': {
+                    'staticmex': {'name': 'staticmex', 'humanName': 'Metal Extractor', 'description': 'Extracts metal', 'image': 'unitpics/staticmex.png', 'structure': True},
+                    'energysolar': {'name': 'energysolar', 'humanName': 'Solar Collector', 'description': 'Solar panel', 'image': 'unitpics/energysolar.png', 'structure': True},
+                    'unlock_mex': {'name': 'unlock_mex', 'humanName': 'Mex Unlock', 'description': 'Unlocks mex', 'image': 'unitpics/staticmex.png', 'structure': True},
+                },
+                'categories': {'unlock_mex': {'humanName': 'Mex Unlock'}},
+            },
+            'LuaRules/Configs/RogueK/base_loadout.lua': {
+                'factories': [
+                    {'baseDef': 'factoryjump', 'units': {}},
+                    {'baseDef': 'factorytank', 'units': {}},
+                    {'baseDef': 'factoryplane', 'units': {}},
+                ],
+                'commander': {},
+                'structures': {},
+            },
+        },
+        'teamlist': [0],
     },
 }
 
@@ -947,6 +993,47 @@ SCENARIOS = {
         widget:Shutdown()
         assert(__state.removed_models['zk_attrition_counter'], 'model not removed')
         assert(__state.docs['LuaUI/Widgets/rmlui/attrition_counter.rml'].closed, 'doc not closed')
+    """,
+    'gui_rmlui_rogue_rewards': """
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/rogue_rewards.rml'].shown, 'panel not shown')
+        local m = __state.models['zk_rogue_rewards']
+        assert(#m.categories == 2, 'expected 2 categories, got ' .. tostring(#m.categories))
+        assert(m.categories[1].name == 'Mex Unlock', 'category name mismatch: ' .. tostring(m.categories[1].name))
+        assert(m.categories[1].selected == true, 'first category not auto-selected')
+        assert(m.options_visible == true, 'reward options not shown')
+        assert(m.options[1].name == 'Metal Extractor', 'option name mismatch: ' .. tostring(m.options[1] and m.options[1].name))
+        assert(m.galaxy_visible == false, 'galaxy should start hidden')
+
+        m.click_option(1)
+        local found = false
+        for _, msg in ipairs(__state.sent_messages) do
+            if msg == 'rk_selected_reward 1' then found = true end
+        end
+        assert(found, 'reward selection not sent')
+        assert(m.categories[1].disabled == true, 'category not disabled after selection')
+        assert(m.galaxy_visible == true, 'galaxy map not shown after last selection')
+        assert(#m.loadout_sections[1].items == 1, 'loadout should hold the reward: ' .. tostring(#m.loadout_sections[1].items))
+        found = false
+        for _, msg in ipairs(__state.sent_messages) do
+            if msg == 'rk_loadout encoded' then found = true end
+        end
+        assert(found, 'loadout not sent')
+
+        m.click_planet(1)
+        assert(m.planets[1].selected == true, 'planet not selected')
+        assert(m.planets[2].selected ~= true, 'disabled planet should not be selectable')
+
+        m.start_battle()
+        found = false
+        for _, msg in ipairs(__state.sent_menu_messages) do
+            if tostring(msg):find('startFromScript_') then found = true end
+        end
+        assert(found, 'start script not sent')
+
+        widget:Shutdown()
+        assert(__state.removed_models['zk_rogue_rewards'], 'model not removed')
+        assert(__state.docs['LuaUI/Widgets/rmlui/rogue_rewards.rml'].closed, 'doc not closed')
     """,
 }
 
