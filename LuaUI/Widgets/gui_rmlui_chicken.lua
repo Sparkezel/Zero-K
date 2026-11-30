@@ -76,7 +76,9 @@ local noWaveMessages = tobool(Spring.GetModOptions().chicken_nowavemessages)
 -- include the synced (gadget) config data
 VFS.Include("LuaRules/Configs/spawn_defs.lua", nil, VFS.ZIP)
 
-local difficulty = widget.difficulties[modes[Spring.GetGameRulesParam("difficulty")]]
+-- widget.X proxies widget-env globals in the handler, so widget.difficulties
+-- is the global `difficulties` table set by spawn_defs.lua
+local difficulty = difficulties[modes[Spring.GetGameRulesParam("difficulty")]]
 
 local rules = {
 	"queenTime",
@@ -185,7 +187,7 @@ end
 
 -- gets the synced config setting for current difficulty
 local function GetDifficultyValue(value)
-	return difficulty[value] or widget[value]
+	return difficulty[value] or _G[value]
 end
 
 --------------------------------------------------------------------------------
