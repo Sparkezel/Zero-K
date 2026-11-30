@@ -43,7 +43,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_savegame.lua | 603 | pending | |
 | gui_planetwars_info.lua | 630 | pending | |
 | gui_attrition_counter.lua | 648 | ported | `gui_rmlui_attrition_counter.lua` + `rmlui/attrition_counter.rml` — kill/loss tracking logic ported verbatim; manual chili x-position layout replaced by flex rows; tooltips as native `title` attributes; GlobalCommandBar toggle kept |
-| gui_chili_rogue_rewards.lua | 758 | pending | |
+| gui_chili_rogue_rewards.lua | 758 | ported | `gui_rmlui_rogue_rewards.lua` + `rmlui/rogue_rewards.rml` — reward category/option selection, galaxy map (positioned planet buttons), loadout sections with item grids, Start Battle flow; GetSpecialFont/chili fonts dropped, disabled/selected states are data-bound classes |
 | gui_chili_facpanel.lua | 1200 | pending | |
 | gui_chili_spectator_panels.lua | 1094 | pending | |
 | gui_chili_chat2_1.lua | 1086 | pending | |
