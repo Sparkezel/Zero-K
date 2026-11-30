@@ -65,6 +65,16 @@ def extract_table_keys(src, table_start):
     return keys, i
 
 
+def _model_scope(widget_models, model_name):
+    entry = widget_models.get(model_name)
+    if entry is None:
+        return set(), set()
+    if isinstance(entry, tuple):
+        keys, funcs = entry
+        return keys, funcs
+    return entry, set()
+
+
 def model_keys_from_lua(src):
     keys = set()
     m = re.search(r'OpenDataModel\([^,]+,\s*\{', src)
@@ -101,7 +111,9 @@ def walk_dom(node, model_stack, loop_vars, widget_models, doc_path, issues):
                 # collection may be a path into a loop variable (nested loops):
                 # validate its root against model keys and in-scope loop vars
                 source_root = m2.group(1).split('.')[0]
-                allowed = set(widget_models.get(model_stack[-1], set())) | child_loop_vars
+                entry = widget_models.get(model_stack[-1])
+                scope_keys = entry[0] if isinstance(entry, tuple) else (entry or set())
+                allowed = set(scope_keys) | child_loop_vars
                 if source_root not in allowed:
                     issues.append(f'{doc_path}: data-for source "{m2.group(1)}" not in model "{model_stack[-1]}"')
 
@@ -130,7 +142,7 @@ def walk_dom(node, model_stack, loop_vars, widget_models, doc_path, issues):
                 if not model_stack:
                     issues.append(f'{doc_path}: binding "{name}" outside any data-model scope')
                     continue
-                scope = widget_models.get(model_stack[-1], set())
+                scope, funcs = _model_scope(widget_models, model_stack[-1])
                 if root not in scope and root not in child_loop_vars:
                     issues.append(f'{doc_path}: binding "{name}"="{k}" key "{root}" not in model "{model_stack[-1]}"')
 
@@ -139,7 +151,8 @@ def walk_dom(node, model_stack, loop_vars, widget_models, doc_path, issues):
                 if not model_stack:
                     issues.append(f'{doc_path}: attribute {name} uses {{{{{var}}}}} outside any data-model scope')
                     continue
-                scope = widget_models.get(model_stack[-1], set())
+                entry = widget_models.get(model_stack[-1], set())
+                scope = entry[0] if isinstance(entry, tuple) else entry
                 if root not in scope and root not in child_loop_vars:
                     issues.append(f'{doc_path}: attribute {name} uses {{{{{var}}}}} key "{root}" not in model "{model_stack[-1]}"')
 
@@ -150,7 +163,8 @@ def walk_dom(node, model_stack, loop_vars, widget_models, doc_path, issues):
                     if not model_stack:
                         issues.append(f'{doc_path}: text {{{{{var}}}}} outside any data-model scope')
                         continue
-                    scope = widget_models.get(model_stack[-1], set())
+                    entry = widget_models.get(model_stack[-1], set())
+                    scope = entry[0] if isinstance(entry, tuple) else entry
                     if root not in scope and root not in child_loop_vars:
                         issues.append(f'{doc_path}: text {{{{{var}}}}} key "{root}" not in model "{model_stack[-1]}"')
 
@@ -188,6 +202,12 @@ def static_checks():
             fail(f'{rel}: missing Shutdown callin')
 
         keys = model_keys_from_lua(src)
+        model_functions = set()
+        for fn_m in re.finditer(r'function\s+model\.([A-Za-z_][A-Za-z0-9_]*)\s*\(', src):
+            model_functions.add(fn_m.group(1))
+        for tbl_m in re.finditer(r'(\w+)\.(\w+)\s*=\s*function\s*\(', src):
+            if tbl_m.group(1) == 'model':
+                model_functions.add(tbl_m.group(2))
         model_refs = []
         for d in re.findall(r'OpenDataModel\(\s*"([^"]+)"', src):
             model_refs.append(d)
@@ -199,7 +219,7 @@ def static_checks():
         for model_name in model_refs:
             if model_name in widget_models:
                 fail(f'{rel}: duplicate data model "{model_name}"')
-            widget_models[model_name] = keys
+            widget_models[model_name] = (keys, model_functions)
 
     for path in doc_files:
         rel = os.path.relpath(path, REPO)
