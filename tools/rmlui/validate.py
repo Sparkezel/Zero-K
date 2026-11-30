@@ -357,6 +357,7 @@ local function make_env(cfg)
         end,
         GetTeamColor = function() return 1, 0, 0, 1 end,
         GetTeamRulesParam = function(_, k) return (cfg.teamrules or {})[k] end,
+        GetMapDrawMode = function() return cfg.mapdrawmode or 'normal' end,
         GetPlayerInfo = function(pid, _)
             return "Player" .. tostring(pid), true, false, pid, 0, 0, 0, "XX", 0, {}
         end,
@@ -580,6 +581,40 @@ SCENARIOS = {
         widget:AddWarning('someone died')
         assert(#m.bubbles == 2, 'warning bubble missing')
         widget:Shutdown()
+    """,
+    'gui_rmlui_global_commands': """
+        widget:Initialize()
+        local m = __state.models['zk_global_commands']
+        assert(#m.buttons == 5, 'expected 5 fixed buttons, got ' .. tostring(#m.buttons))
+        assert(m.overlay_buttons[2].id == 'overlay_viewfow', 'overlay button id mismatch')
+        m.toggle_overlay()
+        assert(m.overlay_open == true, 'overlay did not open')
+        m.press('overlay_viewfow')
+        assert(m.overlay_open == false, 'overlay did not close after selection')
+        local found = false
+        for _, c in ipairs(__state.sent_commands) do
+            if c == 'togglelos' then found = true end
+        end
+        assert(found, 'viewfow action not sent: ' .. tostring(__state.sent_commands))
+        m.press('fixed_3')
+        found = false
+        for _, c in ipairs(__state.sent_commands) do
+            if c == 'lastmsgpos' then found = true end
+        end
+        assert(found, 'lastmsgpos action not sent')
+        m.press('fixed_1')
+        found = false
+        for _, c in ipairs(__state.sent_commands) do
+            if c == 'showeco' then found = true end
+        end
+        assert(found, 'eco action not sent')
+        widget:Update()
+        widget:Update()
+        assert(m.overlay_img == '', 'normal mode should clear overlay image')
+        WG.GlobalCommandBar.AddCommand('LuaUI/images/x.png', 'tip')
+        assert(#m.buttons == 6, 'AddCommand did not extend the bar')
+        widget:Shutdown()
+        assert(__state.removed_models['zk_global_commands'], 'model not removed')
     """,
     'gui_rmlui_highlight': """
         widget:Initialize()
