@@ -16,7 +16,7 @@ def check(name, cond, detail=""):
     if cond:
         print(f"  PASS {name}")
     else:
-        print(f"  FAIL {name} {detail}")
+        print(f"FAIL {name} {detail}")
         failures.append(name)
 
 
@@ -25,14 +25,14 @@ def run_tests():
     factory = lua.execute(f"return dofile('{CORE_PATH}')")
     assert factory is not None, "core did not return a factory"
 
-    # ------------------------------------------------------------------
-    # default rule set: every message type resolves to its format string
-    # ------------------------------------------------------------------
     core = factory(lua.eval("{}"))
     check("factory exposes rules", core.rules is not None)
 
+    # ------------------------------------------------------------------
+    # Output format resolution for every rule type
+    # ------------------------------------------------------------------
     expected_formats = {
-        'player_to_allies': '#p<$playername> #a$argument',
+        'player_to_allies': '#p<$playername> #a$argument',  # default output #2
         'player_to_player_received': '#p*$playername* $argument',
         'player_to_player_sent': '#p -> *$playername* $argument',
         'player_to_specs': '#p<$playername> #s$argument',
@@ -56,16 +56,16 @@ def run_tests():
         check(f"format {msgtype}", got == expected, f"got {got!r}")
 
     check("unknown type returns nil", core.getOutputFormat('made_up_type') is None)
-    check("allies output 1 selectable",
-          factory(lua.eval("{outputFormats = {player_to_allies = 1}}")).getOutputFormat('player_to_allies')
-          == '#p<#e$playername#p> #a$argument')
-    check("allies output 3 selectable",
-          factory(lua.eval("{outputFormats = {player_to_allies = 3}}")).getOutputFormat('player_to_allies')
-          == '#p<$playername> $argument')
 
-    # ------------------------------------------------------------------
-    # custom rules + output format selection
-    # ------------------------------------------------------------------
+    # Explicit selection overrides the default-flagged entry.
+    sel1core = factory(lua.eval("{outputFormats = {player_to_allies = 1}}"))
+    check("allies output 1 selectable",
+          sel1core.getOutputFormat('player_to_allies') == '#p<#e$playername#p> #a$argument')
+    sel3core = factory(lua.eval("{outputFormats = {player_to_allies = 3}}"))
+    check("allies output 3 selectable",
+          sel3core.getOutputFormat('player_to_allies') == '#p<$playername> $argument')
+
+    # Custom rules: multi-output selection and unflagged default (first).
     custom = lua.execute("""
         return {
             rules = {
@@ -82,9 +82,9 @@ def run_tests():
         }
     """)
     core2 = factory(custom)
-    check("multi-output honors selection index", core2.getOutputFormat('allies') == 'TWO $x',
-          repr(core2.getOutputFormat('allies')))
-    check("multi-output defaults to index 1", core2.getOutputFormat('plain') == 'P $x')
+    check("multi-output honors selection", core2.getOutputFormat('allies') == 'TWO $x')
+    check("multi-output unflagged default is first", core2.getOutputFormat('plain') == 'P $x')
+
     check("getMessageRuleOptionName",
           core.getMessageRuleOptionName('player_to_allies', 'output_format')
           == 'player_to_allies_output_format')
@@ -92,93 +92,184 @@ def run_tests():
     # ------------------------------------------------------------------
     # MessageIsChatInfo
     # ------------------------------------------------------------------
-    check("chat info 'Speed set to'",
+    check("info 'Speed set to'",
           core.MessageIsChatInfo(lua.eval("{argument = 'Speed set to 10'}")) == True)
-    check("chat info 'Connection attempted'",
+    check("info 'Connection attempted'",
           core.MessageIsChatInfo(lua.eval("{argument = 'Connection attempted from x'}")) == True)
-    check("chat info 'paused the game'",
+    check("info 'paused the game'",
           core.MessageIsChatInfo(lua.eval("{argument = 'Bob paused the game'}")) == True)
-    check("chat info negative", core.MessageIsChatInfo(lua.eval("{argument = 'hello'}")) == False)
-    check("chat info nil argument", core.MessageIsChatInfo(lua.eval("{}")) == False)
-    check("chat info nil msg", core.MessageIsChatInfo(None) == False)
+    check("info 'Sync error for'",
+          core.MessageIsChatInfo(lua.eval("{argument = 'Sync error for 3'}")) == True)
+    check("info 'Player left the game' combo",
+          core.MessageIsChatInfo(lua.eval("{argument = 'Player Bob left the game'}")) == True)
+    check("'left the game' without 'Player' is not info",
+          core.MessageIsChatInfo(lua.eval("{argument = 'connection left the game loop'}")) == False)
+    check("info negative",
+          core.MessageIsChatInfo(lua.eval("{argument = 'hello there'}")) == False)
+    check("info nil argument", core.MessageIsChatInfo(lua.eval("{}")) == False)
+    check("info nil msg", core.MessageIsChatInfo(None) == False)
 
     # ------------------------------------------------------------------
-    # detectHighlight
+    # detectHighlight: private shortcut, source gate, name pattern
     # ------------------------------------------------------------------
-    msg = lua.eval("{msgtype = 'player_to_player_received'}")
-    check("private highlight default off", core.detectHighlight(msg) == False)
-    check("no highlight flag set without option", msg.highlight is None)
+    check("nil msg safe", core.detectHighlight(None) == False)
+
+    # No pattern and no options: never highlights, never mutates.
+    m = lua.eval("{msgtype = 'player_to_everyone', source = 'ally', argument = 'hi there'}")
+    check("no pattern no highlight", core.detectHighlight(m) == False)
+    check("no highlight flag set", m.highlight is None)
 
     core_hl = factory(lua.eval(
-        "{ highlight_all_private = true, highlight_filter_allies = true,"
-        " highlight_filter_enemies = true, highlight_filter_specs = true }"))
-    m = lua.eval("{msgtype = 'player_to_player_received'}")
-    check("private highlight when enabled",
+        "{ highlight_all_private = true,"
+        " highlight_filter_allies = true,"
+        " highlight_filter_enemies = true,"
+        " highlight_filter_specs = true,"
+        " highlight_filter_other = false }"))
+    core_hl.setHighlightPattern(core_hl.buildHighlightPattern('Bob'))
+    check("getHighlightPattern returns escaped pattern",
+        str(core_hl.getHighlightPattern()).find('[bB]') >= 0, repr(str(core_hl.getHighlightPattern())))
+
+    m = lua.eval("{msgtype = 'player_to_player_received', source = 'enemy', argument = 'psst'}")
+    check("private shortcut highlights without pattern match",
           core_hl.detectHighlight(m) == True and m.highlight == True)
-    m = lua.eval("{msgtype = 'player_to_allies'}")
-    check("allies highlight filter", core_hl.detectHighlight(m) == True)
-    m = lua.eval("{msgtype = 'player_to_specs'}", )
-    check("spec filter highlight", core_hl.detectHighlight(m) == True)
-    m = lua.eval("{msgtype = 'player_to_everyone'}")
-    check("everyone highlight filter", core_hl.detectHighlight(m) == True)
-    m = lua.eval("{msgtype = 'autohost'}")
-    check("autohost never highlighted", core_hl.detectHighlight(m) == False)
-    m = lua.eval("{msgtype = 'spec_to_everyone'}")
-    check("spec chat not highlighted", core_hl.detectHighlight(m) == False)
-    check("detect nil msg safe", core_hl.detectHighlight(None) == False)
+
+    m = lua.eval("{msgtype = 'player_to_everyone', source = 'ally', argument = 'hello Bob!'}")
+    check("name match highlights ally msg", core_hl.detectHighlight(m) == True)
+
+    m = lua.eval("{msgtype = 'player_to_everyone', source = 'ally', argument = 'nothing here'}")
+    check("no name match no highlight", core_hl.detectHighlight(m) == False)
+
+    m = lua.eval("{msgtype = 'player_to_everyone', source = 'ally', argument = 'yo BOB read this'}")
+    check("pattern is case-insensitive", core_hl.detectHighlight(m) == True)
+
+    core_noally = factory(lua.eval("{ highlight_filter_allies = false }"))
+    core_noally.setHighlightPattern(core_noally.buildHighlightPattern('Bob'))
+    m = lua.eval("{msgtype = 'player_to_everyone', source = 'ally', argument = 'Bob?'}")
+    check("disabled ally filter blocks highlight", core_noally.detectHighlight(m) == False)
+
+    m = lua.eval("{msgtype = 'player_to_everyone', source = 'enemy', argument = 'Bob?'}")
+    check("enemy source match highlights", core_hl.detectHighlight(m) == True)
+
+    m = lua.eval("{msgtype = 'spec_to_everyone', source = 'spec', argument = 'Bob?'}")
+    check("spec source match highlights", core_hl.detectHighlight(m) == True)
+
+    m = lua.eval("{msgtype = 'autohost', source = 'other', argument = 'Bob joined'}")
+    check("other source gated off by default", core_hl.detectHighlight(m) == False)
+
+    core_other = factory(lua.eval("{ highlight_filter_other = true }"))
+    core_other.setHighlightPattern(core_other.buildHighlightPattern('Bob'))
+    m = lua.eval("{msgtype = 'autohost', source = 'other', argument = 'Bob joined'}")
+    check("other source match when enabled", core_other.detectHighlight(m) == True)
+
+    core_hl.setHighlightPattern(core_hl.buildHighlightPattern('Fred'))
+    m = lua.eval("{msgtype = 'player_to_everyone', source = 'ally', argument = 'go Fred go'}")
+    check("pattern replaceable at runtime", core_hl.detectHighlight(m) == True)
+    m = lua.eval("{msgtype = 'player_to_everyone', source = 'ally', argument = 'Bob again'}")
+    check("old name no longer matches", core_hl.detectHighlight(m) == False)
 
     # ------------------------------------------------------------------
-    # hideMessage
+    # hideMessage (with chat-info exemption for log messages)
     # ------------------------------------------------------------------
     core_hide = factory(lua.eval(
         "{ options = {"
-        " hideSpec = {value = true}, hideAlly = {value = false},"
-        " hidePoint = {value = true}, hideLabel = {value = false},"
-        " hideLog = {value = true} } }"))
+        "hideSpec = {value = true},"
+        "hideAlly = {value = false},"
+        "hidePoint = {value = true},"
+        "hideLabel = {value = false},"
+        "hideLog = {value = true} } }"))
     check("hide spec msg", core_hide.hideMessage(lua.eval("{msgtype = 'spec_to_everyone'}")) == True)
     check("keep ally msg", core_hide.hideMessage(lua.eval("{msgtype = 'player_to_allies'}")) == False)
     check("hide point", core_hide.hideMessage(lua.eval("{msgtype = 'point'}")) == True)
     check("keep label", core_hide.hideMessage(lua.eval("{msgtype = 'label'}")) == False)
-    check("hide log 'other'", core_hide.hideMessage(lua.eval("{msgtype = 'other'}")) == True)
+    check("hide log spam", core_hide.hideMessage(
+        lua.eval("{msgtype = 'other', argument = 'random spam'}")) == True)
+    check("keep engine info despite hideLog",
+          core_hide.hideMessage(lua.eval("{msg_type_placeholder = 0, msgtype = 'other', argument = 'Speed set to 10'}")) == False)
     check("keep game_message", core_hide.hideMessage(lua.eval("{msgtype = 'game_message'}")) == False)
     check("hide nil msg safe", core_hide.hideMessage(None) == False)
 
     # ------------------------------------------------------------------
-    # formatMessage: $var and #token substitution
+    # getSource (pure; myTeamID injected)
     # ------------------------------------------------------------------
-    incolors = lua.eval(
-        "{['#p'] = 'P1', ['#e'] = 'E1', ['#a'] = 'A1', ['#s'] = 'S1', ['#o'] = 'O1'}")
+    check("source spec", core.getSource(True, 0, 0) == 'spec')
+    check("source ally", core.getSource(False, 0, 0) == 'ally')
+    check("source enemy", core.getSource(False, 1, 0) == 'enemy')
+    check("source nil ally", core.getSource(False, None, 0) == 'enemy')
 
-    msg = lua.eval("{msgtype = 'player_to_allies', playername = 'Bob', argument = 'hi there'}")
-    out = core.formatMessage(msg, incolors)
-    check("format player_to_allies", out == "P1<Bob> A1hi there", repr(out))
+    # ------------------------------------------------------------------
+    # formatMessage (flat string)
+    # ------------------------------------------------------------------
+    incolors = lua.eval("{['#a'] = 'ALLY', ['#e'] = 'EVERY', ['#o'] = 'OTHER',"
+                        " ['#s'] = 'SPEC', ['#h'] = 'HIGH'}")
+    inc_player = lua.eval("{['#a'] = 'ALLY', ['#e'] = 'EVERY', ['#o'] = 'OTHER',"
+                          " ['#s'] = 'SPEC', ['Bob'] = 'PBBOB'}")
 
-    msg = lua.eval("{msgtype = 'spec_to_everyone', playername = 'Spec1', argument = 'lol'}")
-    out = core.formatMessage(msg, incolors)
-    check("format spec_to_everyone", out == "S1[Spec1] E1lol", repr(out))
+    out = core.formatMessage(
+        lua.eval("{msgtype = 'player_to_allies', playername = 'Bob', argument = 'hi'}"),
+        incolors)
+    check("flat allies: #p falls back to other", out == "OTHER<Bob> ALLYhi", repr(out))
 
-    msg = lua.eval("{msgtype = 'other', text = 'engine says hi'}")
-    out = core.formatMessage(msg, incolors)
-    check("format other uses $text", out == "O1engine says hi", repr(out))
+    out = core.formatMessage(
+        lua.eval("{msgtype = 'player_to_allies', playername = 'Bob', argument = 'hi'}"),
+        inc_player)
+    check("flat allies: #p resolves player color", out == "PBBOB<Bob> ALLYhi", repr(out))
 
-    msg = lua.eval("{msgtype = 'label', playername = 'Bob', argument = 'mex here'}")
-    out = core.formatMessage(msg, incolors)
-    check("format label", out == "P1 *** Bob added label 'mex here'", repr(out))
+    out = core.formatMessage(
+        lua.eval("{msgtype = 'spec_to_everyone', playername = 'S', argument = 'x'}"),
+        incolors)
+    check("flat spec_to_everyone", out == "SPEC[S] EVERYx", repr(out))
 
-    msg = lua.eval("{msgtype = 'point', playername = 'Bob'}")
-    out = core.formatMessage(msg, incolors)
-    check("format point", out == "P1 *** Bob added point", repr(out))
+    out = core.formatMessage(lua.eval("{msgtype = 'other', text = 'engine says hi'}"), incolors)
+    check("flat other uses $text", out == "OTHERengine says hi", repr(out))
 
-    # missing incolor entries keep the raw token
-    msg = lua.eval("{msgtype = 'autohost', argument = 'join us'}")
-    out = core.formatMessage(msg, lua.eval("{}"))
-    check("missing incolor keeps token", out == "#o> join us", repr(out))
+    out = core.formatMessage(lua.eval("{msgtype = 'autohost', argument = 'join us'}"),
+                             lua.eval("{}"))
+    check("flat missing incolor keeps token", out == "#o> join us", repr(out))
 
-    # unknown msgtype formats to empty string
-    out = core.formatMessage(lua.eval("{msgtype = 'made_up_type'}"), incolors)
-    check("unknown type formats empty", out == "", repr(out))
+    check("flat unknown type empty", core.formatMessage(lua.eval("{msgtype = 'zz'}"), incolors) == "")
+    check("flat nil msg safe", core.formatMessage(None, incolors) == "")
 
-    check("format nil msg safe", core.formatMessage(None, incolors) == "")
+    # ------------------------------------------------------------------
+    # formatSegments (structural renderer output)
+    # ------------------------------------------------------------------
+    segs = list(core.formatSegments(
+        lua.eval("{msgtype = 'player_to_allies', playername = 'Bob', argument = 'hi'}"),
+        inc_player).values())
+    check("segments count (allies default)", len(segs) == 2, repr(segs))
+    if len(segs) == 2:
+        check("seg0 playername in player color",
+              segs[0]['text'] == '<Bob> ' and segs[0]['color'] == 'PBBOB', repr(segs[0]))
+        check("seg1 message in ally color",
+              segs[1]['text'] == 'hi' and segs[1]['color'] == 'ALLY', repr(segs[1]))
+
+    segs = list(sel1core.formatSegments(
+        lua.eval("{msgtype = 'player_to_allies', playername = 'Bob', argument = 'hi'}"),
+        inc_player).values())
+    # format 1: '#p<#e$playername#p> #a$argument'
+    check("seg1 count (allies output 1)", len(segs) == 4, repr(segs))
+    if len(segs) == 4:
+        check("seg bracket in player color", segs[0]['text'] == '<' and segs[0]['color'] == 'PBBOB')
+        check("seg name in everyone color", segs[1]['text'] == 'Bob' and segs[1]['color'] == 'EVERY')
+        check("seg close bracket in player color", segs[2]['text'] == '> ' and segs[2]['color'] == 'PBBOB')
+        check("seg message in ally color", segs[3]['text'] == 'hi' and segs[3]['color'] == 'ALLY')
+
+    segs = list(core.formatSegments(
+        lua.eval("{msgtype = 'other', text = 'hash #a inside'}"), incolors).values())
+    check("var text keeps # literal",
+          len(segs) == 1 and segs[0]['text'] == 'hash #a inside' and segs[0]['color'] == 'OTHER',
+          repr(segs))
+
+    segs = list(core.formatSegments(lua.eval("{msgtype = 'autohost', argument = 'x'}"), lua.eval("{}")).values())
+    check("unknown token stays literal", len(segs) == 1 and segs[0]['text'] == '#o> x',
+          repr(segs))
+
+    segs = list(core.formatSegments(lua.eval("{msgtype = 'point', playername = 'Ghost'}"), incolors).values())
+    check("unknown player falls back to other color",
+          len(segs) == 1 and segs[0]['color'] == 'OTHER' and segs[0]['text'] == ' *** Ghost added point',
+          repr(segs))
+
+    check("segments nil msg", len(list(core.formatSegments(None, incolors).values())) == 0)
+    check("segments unknown type", len(list(core.formatSegments(lua.eval("{msgtype = 'zz'}"), incolors).values())) == 0)
 
     print()
     if failures:

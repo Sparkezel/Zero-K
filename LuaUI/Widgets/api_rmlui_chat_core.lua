@@ -2,18 +2,22 @@
 -- RmlUi chat console - logic core
 --
 -- Pure logic extracted from gui_chili_chat2_1.lua: message classification,
--- highlight detection and hide-message filtering. No engine calls: every
--- setting is read from the config table passed to CreateChatCore(), so this
--- file tests standalone.
+-- highlight detection, hide filtering and display formatting. No engine
+-- calls; every setting is read from the config table passed to
+-- CreateChatCore, so this file tests standalone and backs any renderer.
+--
+-- Format strings (MESSAGE_RULES) use two placeholders:
+--   $var   - substituted from message fields ($playername, $argument, ...)
+--   #x     - colour switch: #a lly, #e veryone, #o ther, #s pec,
+--            #h ighlight, #p layer (sender's own colour)
 --
 -- config:
---   rules         = message rule table (defaults to MESSAGE_RULES below)
---   outputFormats = { [msgtype] = <selected output index> } for rules that
---                   define multiple output formats (defaults to 1)
---   options       = { hideSpec, hideAlly, hidePoint, hideLabel, hideLog,
---                     error_opengl_source, highlight_all_private, ... }
---                   each entry is expected to carry a `.value` boolean,
---                   matching the shared widget options table shape
+--   rules         = message rule table (defaults to MESSAGE_RULES)
+--   outputFormats = { [msgtype] = selected output index } for rules with
+--                   multiple output formats (falls back to the default-flagged
+--                   entry, otherwise 1)
+--   options       = shared widget options table ({name = {value = ...}})
+--   highlightPattern = initial case-insensitive name pattern
 --------------------------------------------------------------------------------
 
 local MESSAGE_RULES = {
@@ -57,7 +61,7 @@ local MESSAGE_RULES = {
 	userinfo = { format = '#o$text' },
 }
 
--- engine console noise that should never reach the chat display
+-- Engine console noise that should never reach the chat display.
 local CHAT_INFO_PATTERNS = {
 	'Speed set to',
 	'following',
@@ -70,19 +74,28 @@ local CHAT_INFO_PATTERNS = {
 	'resigned',
 }
 
+-- Engine messages counted as info only when both substrings appear.
+local CHAT_INFO_PATTERNS_ANY2 = {
+	{ 'left the game', 'Player' },
+}
+
 local function CreateChatCore(config)
 	config = config or {}
 	local rules = config.rules or MESSAGE_RULES
 	local outputFormats = config.outputFormats or {}
 
-	-- Reads a boolean setting: accepts shared-widget option entries ({value = ...})
-	-- as well as plain booleans, either under config.options or at config top level.
+	-- Reads a boolean setting; accepts shared-widget option entries
+	-- ({value = ...}) as well as plain values, either under config.options
+	-- or directly on the config table.
 	local function getOption(name)
 		local option = config.options and config.options[name]
 		if type(option) == 'table' then
 			return option.value
 		end
-		return option or config[name]
+		if option ~= nil then
+			return option
+		end
+		return config[name]
 	end
 
 	--------------------------------------------------------------------------------
@@ -90,13 +103,15 @@ local function CreateChatCore(config)
 	--------------------------------------------------------------------------------
 
 	local function nocase(s)
-		return string.gsub(s, "%a", function(c)
+		local result = string.gsub(s, "%a", function(c)
 			return string.format("[%s%s]", string.lower(c), string.upper(c))
 		end)
+		return result
 	end
 
 	local function escapePatternMatchChars(s)
-		return string.gsub(s, "(%W)", "%%%1")
+		local result = string.gsub(s, "(%W)", "%%%1")
+		return result
 	end
 
 	local function caseInsensitivePattern(s)
@@ -121,7 +136,6 @@ local function CreateChatCore(config)
 		end
 		local selected = outputFormats[msgtype]
 		if not selected then
-			-- fall back to the entry flagged default in the rule definition
 			for i, output in ipairs(rule.output) do
 				if output.default then
 					selected = i
@@ -147,26 +161,38 @@ local function CreateChatCore(config)
 				return true
 			end
 		end
+		for _, pair in ipairs(CHAT_INFO_PATTERNS_ANY2) do
+			if string.find(argument, pair[1], 1, true) and string.find(argument, pair[2], 1, true) then
+				return true
+			end
+		end
 		return false
+	end
+
+	local highlightPattern = config.highlightPattern
+
+	local function setHighlightPattern(pattern)
+		highlightPattern = pattern
 	end
 
 	local function detectHighlight(msg)
 		if not msg then
 			return false
 		end
+		-- private messages always highlight when the option is on
 		if msg.msgtype == 'player_to_player_received' and getOption('highlight_all_private') then
 			msg.highlight = true
 			return true
 		end
-		if msg.msgtype == 'player_to_allies' and getOption('highlight_filter_allies') then
-			msg.highlight = true
-			return true
+		-- otherwise the message source must pass its filter first
+		local source = msg.source
+		if (source == 'ally' and not getOption('highlight_filter_allies'))
+			or (source == 'enemy' and not getOption('highlight_filter_enemies'))
+			or (source == 'spec' and not getOption('highlight_filter_specs'))
+			or (source == 'other' and not getOption('highlight_filter_other')) then
+			return false
 		end
-		if msg.msgtype == 'player_to_everyone' and getOption('highlight_filter_enemies') then
-			msg.highlight = true
-			return true
-		end
-		if msg.msgtype == 'player_to_specs' and getOption('highlight_filter_specs') then
+		if msg.argument and highlightPattern and string.find(msg.argument, highlightPattern) then
 			msg.highlight = true
 			return true
 		end
@@ -181,16 +207,30 @@ local function CreateChatCore(config)
 		if msg.msgtype == 'player_to_allies' and getOption('hideAlly') then return true end
 		if msg.msgtype == 'point' and getOption('hidePoint') then return true end
 		if msg.msgtype == 'label' and getOption('hideLabel') then return true end
-		if msg.msgtype == 'other' and getOption('hideLog') then return true end
+		if msg.msgtype == 'other' and getOption('hideLog') and not MessageIsChatInfo(msg) then
+			return true
+		end
 		return false
 	end
 
+	-- Message source bucket for map points/labels; myTeamID is injected so the
+	-- core stays engine-free. Mirrors the widget's original comparison.
+	local function getSource(spec, allyTeamId, myTeamID)
+		if spec then
+			return 'spec'
+		end
+		if myTeamID ~= nil and allyTeamId == myTeamID then
+			return 'ally'
+		end
+		return 'enemy'
+	end
+
 	--------------------------------------------------------------------------------
-	-- Message formatting (colour-token substitution)
+	-- Formatting
 	--------------------------------------------------------------------------------
 
-	-- Substitutes #colour tokens from `incolors` (e.g. incolors['#a']) and
-	-- $var fields from the message table. Returns a plain display string.
+	-- Flat substitution: resolves $vars from the message and #tokens from
+	-- incolors into one display string (colors embedded as raw values).
 	local function formatMessage(msg, incolors)
 		if not msg then
 			return ''
@@ -205,32 +245,93 @@ local function CreateChatCore(config)
 				local value = msg[parameter:sub(2)]
 				return value ~= nil and tostring(value) or parameter
 			end
+			if parameter == '#p' then
+				return (msg.playername and incolors[msg.playername]) or incolors['#o'] or parameter
+			end
 			local color = incolors[parameter]
 			return color or parameter
 		end)
 		return result
 	end
 
-	-- Substitutes $vars in a format string using message fields only.
-	local function FormatMessage(msg)
+	-- Segment substitution for structural renderers (RmlUi spans): walks the
+	-- format string once, so tokens inside $var values are never mistaken for
+	-- colour switches. Returns an array of { color = string, text = string }
+	-- with colors resolved from incolors ('#p' resolves to the sender's color,
+-- falling back to the 'other' color when the player is unknown).
+	local function formatSegments(msg, incolors)
+		if not msg then
+			return {}
+		end
 		local format = getOutputFormat(msg.msgtype)
 		if not format then
-			return ''
+			return {}
 		end
-		return (format:gsub('%$(%w+)', function(name)
-			local value = msg[name]
-			return value ~= nil and tostring(value) or name
-		end))
+		incolors = incolors or {}
+
+		local segments = {}
+		local currentColor = incolors['#o']
+		local buf = {}
+
+		local function flush()
+			if #buf > 0 then
+				segments[#segments + 1] = { color = currentColor, text = table.concat(buf) }
+				buf = {}
+			end
+		end
+
+		local i = 1
+		while i <= #format do
+			local varName = string.match(format, '^%$(%w+)', i)
+			if varName then
+				local value = msg[varName]
+				buf[#buf + 1] = value ~= nil and tostring(value) or ('$' .. varName)
+				i = i + #varName + 1
+			else
+				local token = string.match(format, '^#(%a)', i)
+				if token then
+					local color
+					if token == 'p' then
+						color = (msg.playername and incolors[msg.playername]) or incolors['#o']
+					else
+						color = incolors['#' .. token]
+					end
+					if color then
+						flush()
+						currentColor = color
+					else
+						-- unknown token stays as literal text, as in the flat path
+						buf[#buf + 1] = '#' .. token
+					end
+					i = i + 2
+				else
+					buf[#buf + 1] = string.sub(format, i, i)
+					i = i + 1
+				end
+			end
+		end
+		flush()
+		return segments
 	end
 
 	return {
 		rules = rules,
-		getOutputFormat = getOutputFormat,
+		getOption = getOption,
 		getMessageRuleOptionName = getMessageRuleOptionName,
-		formatMessage = formatMessage,
+		getOutputFormat = getOutputFormat,
+		getOutputRuleName = function(msgtype)
+			local rule = rules[msgtype]
+			return rule and rule.name or nil
+		end,
 		MessageIsChatInfo = MessageIsChatInfo,
 		detectHighlight = detectHighlight,
+		setHighlightPattern = setHighlightPattern,
+		buildHighlightPattern = caseInsensitivePattern,
+		getHighlightPattern = function() return highlightPattern end,
 		hideMessage = hideMessage,
+		getSource = getSource,
+		formatMessage = formatMessage,
+		formatSegments = formatSegments,
 	}
 end
 
