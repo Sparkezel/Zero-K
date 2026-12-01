@@ -598,6 +598,14 @@ local function make_env(cfg)
 
     local widget_handler = {
         RemoveWidget = function(_, w) state.removed[#state.removed + 1] = w or true end,
+        EnableWidget = function(_, name)
+            state.widget_toggles = state.widget_toggles or {}
+            state.widget_toggles[name] = true
+        end,
+        DisableWidget = function(_, name)
+            state.widget_toggles = state.widget_toggles or {}
+            state.widget_toggles[name] = false
+        end,
         RegisterGlobal = function(_, name, fn) state.globals = state.globals or {}; state.globals[name] = fn end,
         DeregisterGlobal = function(_, name)
             if state.globals then state.globals[name] = nil end
@@ -649,7 +657,7 @@ local function make_env(cfg)
         RmlUi = rmlui,
         Script = { GetName = function() return "LuaUI" end, IsEngineMinVersion = function() return false end },
         LUAUI_DIRNAME = "LuaUI/",
-        Game = { gameSpeed = 30, modDesc = "", version = "mock", gameName = "Zero-K", gameVersion = "1.0", gameID = "mockid", mapName = "SmallDivide", mapSizeX = 8192, mapSizeZ = 8192 },
+        Game = { gameSpeed = 30, modDesc = "", version = "mock", gameName = "Zero-K", gameVersion = "1.0", gameID = "mockid", mapName = "SmallDivide", mapSizeX = 8192, mapSizeZ = 8192, mapX = 8192, mapY = 8192 },
         CMD = { SET_FERRY = 31459, RETREAT_ZONE = 31460, ATTACK = 21, GUARD = 21,
             OPT_ALT = 4, OPT_CTRL = 8, OPT_META = 16, OPT_SHIFT = 32, OPT_RIGHT = 64,
             MOVE = 10, FIGHT = 16 },
@@ -1051,6 +1059,22 @@ PRELOAD = {
 }
 
 SCENARIOS = {
+    'gui_rmlui_hud_presets': """
+        assert(WG.HudEnableWidget and WG.HudDisableWidget and WG.IsWidgetEnabled, 'WG.Hud* API not published')
+
+        widget:Update(0.1)
+        assert(options.interfacePreset.value == 'minimapRight', 'default preset not applied: ' .. tostring(options.interfacePreset.value))
+        local toggles = __state.widget_toggles or {}
+        assert(toggles['RmlUi Minimap'] == true, 'minimap not enabled')
+        assert(toggles['RmlUi Pro Console'] == true, 'console not enabled')
+        assert(toggles['RmlUi Resource Bars Classic'] == false, 'resbars not disabled')
+        assert(toggles['RmlUi Chat Console'] == false, 'chat2 not disabled')
+
+        widget:ViewResize(1920, 1080)
+        widget:Update(0.1)
+        widget:Shutdown()
+        assert(WG.HudEnableWidget == nil, 'WG.HudEnableWidget not cleaned up')
+    """,
     'gui_rmlui_proconsole2': """
         widget:Initialize()
         local m = __state.models['zk_pro_console']
