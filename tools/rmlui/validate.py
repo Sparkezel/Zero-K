@@ -431,6 +431,8 @@ local function make_env(cfg)
         GetCameraPosition = function() return 100, 500, 100 end,
         SetCameraState = function() end,
         SetMouseCursor = function() end,
+        SetDrawSelectionInfo = function() end,
+        AssignMouseCursor = function() end,
         GetGroundHeight = function() return 0 end,
         GetUnitsInCylinder = function() return {} end,
         GetUnitVelocity = function() return 0, 0, 0 end,
@@ -439,6 +441,16 @@ local function make_env(cfg)
         GetUnitIsDead = function(unitID) return cfg.unit_dead or false end,
         GetUnitIsStunned = function(unitID) return cfg.unit_stunned or false, false, false end,
         GetUnitResources = function(unitID) return 0, 0, 0, 0 end,
+        GetSelectedUnitsSorted = function()
+            local sorted = {}
+            for defID, units in pairs(cfg.selected_sorted or {}) do
+                sorted[defID] = units
+            end
+            return sorted
+        end,
+        SelectUnitArray = function(units) state.selected_array = units end,
+        GetUnitCurrentBuildPower = function(unitID) return cfg.build_power or 0 end,
+        GetUnitShieldState = function(unitID) return false, cfg.shield_power or 0 end,
         GiveOrderToUnit = function(unitID, cmdID, params, options)
             state.orders = state.orders or {}
             state.orders[#state.orders + 1] = {unitID = unitID, cmdID = cmdID, params = params, options = options}
@@ -1052,6 +1064,17 @@ SCENARIO_CONFIG = {
             'energy': {'curr': 3000, 'stor': 20000, 'pull': 25, 'inco': 40, 'expe': 20, 'shar': 0, 'sent': 0, 'reci': 2},
         },
     },
+    'gui_rmlui_selections': {
+        'selected_sorted': {
+            300: [101, 102, 103],
+            301: [201],
+        },
+        'UnitDefs': {
+            300: {'id': 300, 'name': 'armpw', 'humanName': 'Pyro', 'metalCost': 90, 'buildSpeed': 0, 'customParams': {}, 'health': 450},
+            301: {'id': 301, 'name': 'corak', 'humanName': 'Ak', 'metalCost': 40, 'buildSpeed': 0, 'customParams': {}, 'health': 120},
+        },
+        'unit_health': 90,
+    },
 }
 
 PRELOAD = {
@@ -1059,6 +1082,27 @@ PRELOAD = {
 }
 
 SCENARIOS = {
+    'gui_rmlui_selections': """
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/selections.rml'].shown, 'doc not shown')
+        local m = __state.models['zk_selections']
+        assert(m.visible == false, 'window should start hidden')
+
+        widget:CommandsChanged()
+        assert(m.visible == true, 'window not visible after selection')
+        assert(#m.buttons == 2, 'expected 2 group buttons, got ' .. tostring(#m.buttons))
+        assert(m.buttons[1].count == 3, 'pyro count wrong: ' .. tostring(m.buttons[1].count))
+        assert(m.buttons[1].name == 'Pyro', 'button name wrong')
+        assert(m.buttons[2].count == 1, 'ak count wrong')
+        assert(m.stats_text ~= '', 'no stats text')
+
+        widget:Update(0.1)
+        assert(m.tooltip_visible == false, 'tooltip should hide for multi selection')
+
+        widget:Shutdown()
+        assert(__state.removed_models['zk_selections'], 'model not removed')
+        assert(__state.docs['LuaUI/Widgets/rmlui/selections.rml'].closed, 'doc not closed')
+    """,
     'gui_rmlui_hud_presets': """
         assert(WG.HudEnableWidget and WG.HudDisableWidget and WG.IsWidgetEnabled, 'WG.Hud* API not published')
 
