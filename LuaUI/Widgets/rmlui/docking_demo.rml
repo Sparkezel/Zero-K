@@ -39,7 +39,7 @@
 	</style>
 </head>
 <body>
-	<div id="docking-demo-window" class="zk-window">
+	<div id="docking-demo-window" class="zk-window" data-model="zk_docking_demo">
 		<div id="docking-demo-title" data-mousedown="begin_drag()"></div>
 		<div id="docking-demo-body">
 			<button id="docking-demo-minimize" class="zk-button zk-close" tooltip="Minimize this window" data-click="minimize()">&#215;</button>

@@ -128,6 +128,15 @@ def walk_dom(node, model_stack, loop_vars, widget_models, doc_path, issues):
         for attr in attr_list:
             name, value = attr.name, attr.value
 
+            if name in ('data-click', 'data-mousedown', 'data-mousemove', 'data-mouseup', 'data-mousewheel'):
+                if not model_stack:
+                    issues.append(f'{doc_path}: event binding "{name}" outside any data-model scope')
+                else:
+                    scope, funcs = _model_scope(widget_models, model_stack[-1])
+                    fn = re.match(r'\s*([A-Za-z_][A-Za-z0-9_]*)', value)
+                    if fn and fn.group(1) not in funcs and fn.group(1) not in scope:
+                        issues.append(f'{doc_path}: event binding "{name}"="{value}" function "{fn.group(1)}" not in model "{model_stack[-1]}"')
+
             bound_keys = []
             if name.startswith('data-style-') or name in ('data-visible',) or name.startswith('data-attr-'):
                 bound_keys.append(value.strip())
@@ -413,6 +422,15 @@ local function make_env(cfg)
         end,
         IsUnitSelected = function(unitID) return cfg.unit_selected or false end,
         WorldToScreenCoords = function(x, y, z) return 500, 500, 0 end,
+        GetAllyTeamList = function() return cfg.allyteams or {0} end,
+        GetCameraState = function() return { mode = 0, px = 100, py = 50, pz = 100 } end,
+        GetCameraPosition = function() return 100, 500, 100 end,
+        SetCameraState = function() end,
+        SetMouseCursor = function() end,
+        GetGroundHeight = function() return 0 end,
+        GetUnitsInCylinder = function() return {} end,
+        GetUnitVelocity = function() return 0, 0, 0 end,
+        GetUnitNoDraw = function() return false end,
         GetUnitHeight = function(unitID) return cfg.unit_height or 30 end,
         GetUnitIsDead = function(unitID) return cfg.unit_dead or false end,
         GetUnitIsStunned = function(unitID) return cfg.unit_stunned or false, false, false end,
@@ -627,9 +645,10 @@ local function make_env(cfg)
         RmlUi = rmlui,
         Script = { GetName = function() return "LuaUI" end, IsEngineMinVersion = function() return false end },
         LUAUI_DIRNAME = "LuaUI/",
-        Game = { gameSpeed = 30, modDesc = "", version = "mock", gameName = "Zero-K", gameVersion = "1.0", gameID = "mockid", mapName = "SmallDivide" },
+        Game = { gameSpeed = 30, modDesc = "", version = "mock", gameName = "Zero-K", gameVersion = "1.0", gameID = "mockid", mapName = "SmallDivide", mapSizeX = 8192, mapSizeZ = 8192 },
         CMD = { SET_FERRY = 31459, RETREAT_ZONE = 31460, ATTACK = 21, GUARD = 21,
-            OPT_ALT = 4, OPT_CTRL = 8, OPT_META = 16, OPT_SHIFT = 32, OPT_RIGHT = 64 },
+            OPT_ALT = 4, OPT_CTRL = 8, OPT_META = 16, OPT_SHIFT = 32, OPT_RIGHT = 64,
+            MOVE = 10, FIGHT = 16 },
         CMDTYPE = { ICON_MAP = 10 },
         LOG = { ERROR = 2, WARNING = 1, INFO = 0 },
         UnitDefNames = cfg.unitdefs or {},
@@ -996,6 +1015,16 @@ SCENARIO_CONFIG = {
         'subdirs': ['sounds/music/d700/peace/'],
         'dirlist': ['sounds/music/d700/peace/song1.ogg'],
         'gameframe': 0,
+    },
+    'gui_rmlui_replaycam': {
+        'spectating': True,
+        'allyteams': [0, 1],
+        'teamlist': [0, 1],
+        'team_ally': {0: 0, 1: 1},
+        'rules': {
+            'allyteam_long_name_0': 'Team Alpha',
+            'allyteam_long_name_1': 'Team Bravo',
+        },
     },
     'gui_rmlui_resource_bars': {
         'teamlist': [0],
@@ -1745,6 +1774,16 @@ SCENARIOS = {
         widget:Shutdown()
         assert(__state.removed_models['zk_crude_playerlist'], 'model not removed')
         assert(__state.docs['LuaUI/Widgets/rmlui/crudeplayerlist.rml'].closed, 'doc not closed')
+    """,
+    'gui_rmlui_replaycam': """
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/replaycam.rml'].shown, 'commentary doc not shown')
+        local m = __state.models['zk_replaycam']
+        assert(m.commentary and m.commentary ~= '', 'no initial commentary')
+        widget:GameFrame(120)
+        widget:Shutdown()
+        assert(__state.removed_models['zk_replaycam'], 'model not removed')
+        assert(__state.docs['LuaUI/Widgets/rmlui/replaycam.rml'].closed, 'doc not closed')
     """,
     'gui_rmlui_spectator_panels': """
         widget:Initialize()

@@ -21,6 +21,11 @@ local model = {
 	count = 1,
 	unit = nil,
 	team = 0,
+	toggle_cheat = function() widget:SetCheat(not model.cheat_checked) end,
+	toggle_godmode = function() widget:SetGodmode(not model.godmode_checked) end,
+	toggle_nocost = function() widget:SetNocost(not model.nocost_checked) end,
+	toggle_globallos = function() widget:SetGloballos(not model.globallos_checked) end,
+	toggle_allowfps = function() widget:SetAllowFps(not model.allowfps_checked) end,
 }
 
 local function SayAsHost(text)
