@@ -195,9 +195,13 @@ def static_checks():
     for path in widget_files:
         rel = os.path.relpath(path, REPO)
         src = open(path, encoding='utf-8', errors='replace').read()
-        m = re.search(r'name\s*=\s*"([^"]+)"', src)
+        gi = re.search(r'function widget:GetInfo\s*\(\s*\)\s*(.*?)\nend', src, re.S)
+        if not gi:
+            fail(f'{rel}: missing widget:GetInfo()')
+            continue
+        m = re.search(r'name\s*=\s*"([^"]+)"', gi.group(1))
         if not m:
-            fail(f'{rel}: no widget name')
+            fail(f'{rel}: no widget name literal in GetInfo')
             continue
         name = m.group(1)
         if name in widget_names:

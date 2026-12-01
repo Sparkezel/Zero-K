@@ -7,6 +7,18 @@
 -- Deferred: health bars, factory build-option grids, transport tracking.
 --------------------------------------------------------------------------------
 
+function widget:GetInfo()
+	return {
+		name = "RmlUi Core Selector",
+		desc = "Quick selection bar for commanders, factories, idle constructors and ready bombers (RmlUi port of Chili Core Selector).",
+		author = "GoogleFrog",
+		date = "2024",
+		license = "GNU GPL, v2 or later",
+		layer = 0,
+		enabled = false,
+	}
+end
+
 local MODEL_NAME = "zk_core_selector"
 local DOC_PATH = "LuaUI/Widgets/rmlui/core_selector.rml"
 
