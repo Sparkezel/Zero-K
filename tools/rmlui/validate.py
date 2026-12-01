@@ -96,9 +96,14 @@ def walk_dom(node, model_stack, loop_vars, widget_models, doc_path, issues):
             if m:
                 child_loop_vars.add(m.group(1))
                 child_loop_vars.add('i')
-            m2 = re.search(r':\s*([A-Za-z_][A-Za-z0-9_]*)\s*$', decl)
-            if m2 and model_stack and m2.group(1) not in widget_models.get(model_stack[-1], set()):
-                issues.append(f'{doc_path}: data-for source "{m2.group(1)}" not in model "{model_stack[-1]}"')
+            m2 = re.search(r':\s*([A-Za-z_][A-Za-z0-9_.]*)\s*$', decl)
+            if m2 and model_stack:
+                # collection may be a path into a loop variable (nested loops):
+                # validate its root against model keys and in-scope loop vars
+                source_root = m2.group(1).split('.')[0]
+                allowed = set(widget_models.get(model_stack[-1], set())) | child_loop_vars
+                if source_root not in allowed:
+                    issues.append(f'{doc_path}: data-for source "{m2.group(1)}" not in model "{model_stack[-1]}"')
 
         attrs = node.attributes
         if attrs:
@@ -455,7 +460,10 @@ local function make_env(cfg)
         end,
         SendLuaRulesMsg = function(m) state.sent_messages[#state.sent_messages + 1] = m end,
         SendLuaMenuMsg = function(m) state.sent_menu_messages[#state.sent_menu_messages + 1] = m end,
-        PlaySoundFile = noop,
+        PlaySoundFile = function(filepath, vol, channel)
+            state.sounds = state.sounds or {}
+            state.sounds[#state.sounds + 1] = filepath
+        end,
         GetAllUnits = function() return cfg.all_units or (cfg.team_units or {})[cfg.local_team_id or 0] or {} end,
         GetUnitAllyTeam = function(unitID) return cfg.unit_ally or 0 end,
         GetFactoryCommands = function(unitID, count)
@@ -963,6 +971,70 @@ PRELOAD = {
 }
 
 SCENARIOS = {
+    'gui_rmlui_chat': """
+        widget:Initialize()
+        local m = __state.models['zk_chat_console']
+        assert(m, 'model not registered')
+        assert(type(m.messages) == 'table', 'messages missing')
+
+        local sent = table.concat(__state.sent_commands or {}, ';')
+        assert(sent:find('console 0', 1, true), 'engine console not hidden')
+
+        -- player message renders as colored segments
+        widget:AddConsoleMessage({ msgtype = 'player_to_allies', playername = 'Player0',
+            argument = 'hello team', text = '<Player0> Allies: hello', source = 'ally', priority = 0 })
+        assert(#m.messages == 1, 'message not displayed, got ' .. #m.messages)
+        local line = m.messages[1]
+        assert(#line.parts >= 2, 'segments missing')
+        assert(string.find(line.parts[1].text, '<Player0>', 1, true) == 1,
+            'name segment wrong: ' .. tostring(line.parts[1].text))
+        assert(line.parts[#line.parts].text == 'hello team', 'argument segment wrong: ' .. tostring(line.parts[#line.parts].text))
+        assert(line.parts[1].color and line.parts[1].color:find('rgba', 1, true), 'name color missing')
+
+        -- duplicate message increments the counter instead of adding a line
+        widget:AddConsoleMessage({ msgtype = 'player_to_allies', playername = 'Player0',
+            argument = 'hello team', text = '<Player0> Allies: hello', source = 'ally', priority = 0 })
+        assert(#m.messages == 1, 'dedupe should not add a line')
+        assert(m.messages[1].dup == 2, 'dup counter not incremented')
+        assert(string.find(m.messages[1].parts[1].text, '2x', 1, true) == 1,
+            'dedupe prefix missing: ' .. tostring(m.messages[1].parts[1].text))
+
+        -- second, different message appends
+        widget:AddConsoleMessage({ msgtype = 'spec_to_everyone', playername = 'Player1',
+            argument = 'spec says hi', text = '[Player1] spec says hi', source = 'spec', priority = 0 })
+        assert(#m.messages == 2, 'second message missing')
+
+        -- log spam hidden, engine info kept
+        widget:AddConsoleMessage({ msgtype = 'other', argument = 'some spam', text = 'some spam', source = 'other', priority = 0 })
+        assert(#m.messages == 2, 'hidden log spam was displayed')
+        widget:AddConsoleMessage({ msgtype = 'other', argument = 'Speed set to 10', text = 'Speed set to 10', source = 'other', priority = 0 })
+        assert(#m.messages == 3, 'engine info wrongly hidden')
+
+        -- points come in via MapDrawCmd and become clickable lines
+        widget:MapDrawCmd(0, 'point', 100, 50, 200, 'mex here')
+        assert(#m.messages == 4, 'label not added')
+        local lab = m.messages[4]
+        assert(lab.ispoint, 'label missing ispoint flag')
+        m.lineClick(lab.id)
+        assert(__state.camera_target, 'label click did not move camera')
+        assert(__state.camera_target[1] == 100 and __state.camera_target[3] == 200, 'wrong camera target')
+
+        -- sounds: ally + label messages played sounds
+        assert(__state.sounds and #__state.sounds >= 2, 'expected sounds not played')
+
+        -- keypress: default ally chat + entering text
+        widget:KeyPress(KEYSYMS.RETURN, { Shift = false, Ctrl = false }, false)
+        assert(WG.enteringText == true, 'entering text not set')
+        assert(table.concat(__state.sent_commands, ';'):find('chatally', 1, true), 'chatally not sent')
+
+        -- chat service contract
+        assert(type(WG.chat.showConsole) == 'function' and type(WG.chat.hideConsole) == 'function', 'WG.chat contract missing')
+        WG.chat.hideConsole()
+
+        widget:Shutdown()
+        assert(__state.removed_models['zk_chat_console'], 'model not removed')
+    """,
+
     'gui_rmlui_commander_upgrade': """
         widget:Initialize()
         local m = __state.models['zk_comm_upgrade']

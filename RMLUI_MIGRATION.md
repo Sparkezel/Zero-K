@@ -46,7 +46,7 @@ CI runs this on every PR via `.github/workflows/rmlui-validation.yml`. It cannot
 | gui_chili_rogue_rewards.lua | 758 | ported | `gui_rmlui_rogue_rewards.lua` + `rmlui/rogue_rewards.rml` — reward category/option selection, galaxy map (positioned planet buttons), loadout sections with item grids, Start Battle flow; GetSpecialFont/chili fonts dropped, disabled/selected states are data-bound classes |
 | gui_chili_facpanel.lua | 1200 | ported | gui_rmlui_facpanel.lua + rmlui/facpanel.rml (drag-drop queue reordering dropped: chili mouse-geometry feature) |
 | gui_chili_spectator_panels.lua | 1094 | ported | gui_rmlui_spectator_panels.lua + rmlui/spectator_panels.rml (simplified: per-side income/storage summary; flash animation and win counters pending) |
-| gui_chili_chat2_1.lua | 1086 | pending | |
+| gui_chili_chat2_1.lua | 1086 | ported | gui_rmlui_chat + rmlui/chat.rml, built on the extracted logic core api_rmlui_chat_core.lua (message rules, output-format selection, highlight/hide/chat-info classification, $var/#color substitution; core tested by tools/rmlui/test_chat_core.py). Per-message colored segments via nested data-for; dedupe counter, clickable point/label lines via SetCameraTarget, WG.chat show/hide contract, autohide, default-ally-chat KeyPress kept. Dropped: engine input-text repositioning (inputtextgeo) and LocalColor listeners; options under Settings/HUD Panels/Chat (RmlUi Console) |
 | gui_chili_keyboardmenu.lua | 1307 | pending | |
 | gui_chili_minimap.lua | 1300 | pending | |
 | gui_chili_proconsole2.lua | 1614 | pending | |
