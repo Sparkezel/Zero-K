@@ -514,9 +514,18 @@ local function make_env(cfg)
         Utilities = {
             GetHumanName = function(def) return (def and def.humanName) or 'UnknownUnit' end,
             GetUnitCost = function(unitID, unitDefID) return cfg.unit_cost or 100 end,
+            GetUnitRepeat = function(unitID) return cfg.unit_repeat or false end,
+            FilterOutBit = function(coded, bit) if coded % (2 * bit) >= bit then return coded - bit end return coded end,
+            CopyTable = function(t)
+                local c = {}
+                for k, v in pairs(t) do c[k] = v end
+                return c
+            end,
             GetEngineVersion = function() return 'mock' end,
-            CMD = {FIELD_FAC_SELECT = 38693, FIELD_FAC_UNIT_TYPE = 38694, RAW_MOVE = 31100, GUARD = 21,
-            OPT_ALT = 4, OPT_CTRL = 8, OPT_META = 16, OPT_SHIFT = 32, OPT_RIGHT = 64},
+            CMD = {ABANDON_PW = 40062, FIELD_FAC_SELECT = 38693, FIELD_FAC_UNIT_TYPE = 38694, RAW_MOVE = 31100, GUARD = 21,
+            RETREAT_ZONE = 31460,
+            OPT_ALT = 4, OPT_CTRL = 8, OPT_META = 16, OPT_SHIFT = 32, OPT_RIGHT = 64,
+            INSERT = 30, REMOVE = 20, WANT_ONOFF = 40000, UNIT_AI = 40001, AIR_MANUALFIRE = 40002, AIR_STRAFE = 40003, AP_FLY_STATE = 40004, AREA_GUARD = 40005, AREA_MEX = 40006, AREA_TERRA_MEX = 40007, AUTO_CALL_TRANSPORT = 40008, BUILD = 40009, BUILD_PLATE = 40010, BUMPY = 40011, CHEAT_GIVE = 40012, CLOAK_SHIELD = 40013, DISABLE_ATTACK = 40014, DISEMBARK = 40015, DONT_FIRE_AT_RADAR = 40016, EMBARK = 40017, EXCLUDE_PAD = 40018, FACTORY_GUARD = 40019, FIND_PAD = 40020, FIRE_AT_SHIELD = 40021, FIRE_TOWARDS_ENEMY = 40022, FORMATION_RANK = 40023, GBCANCEL = 40024, GLOBAL_BUILD = 40025, GOO_GATHER = 40026, JUMP = 40027, LEVEL = 40028, LOADUNITS_SELECTED = 40029, LOOP_ATTACK = 40030, MISC_PRIORITY = 40031, MORPH_STOP = 40032, MORPH_UPGRADE_INTERNAL = 40033, ONECLICK_WEAPON = 40034, PLACE_BEACON = 40035, PREVENT_BAIT = 40036, PREVENT_OVERKILL = 40037, PRIORITY = 40038, PUSH_PULL = 40039, RAISE = 40040, RAMP = 40041, RECALL_DRONES = 40042, RESETFIRE = 40043, RESETMOVE = 40044, RESTORE = 40045, RETREAT = 40046, SELECTION_RANK = 40047, SET_AI_START = 40048, SET_FERRY = 40049, SETHAVEN = 40050, SMOOTH = 40051, STOP_NEWTON_FIREZONE = 40052, STOP_PRODUCTION = 40053, TOGGLE_DRONES = 40054, UNIT_BOMBER_DIVE_STATE = 40055, UNIT_CANCEL_TARGET = 40056, UNIT_FLOAT_STATE = 40057, UNIT_KILL_SUBORDINATES = 40058, UNIT_SET_TARGET_CIRCLE = 40059, UPGRADE_STOP = 40060, WANT_CLOAK = 40061, MISC_BUILD = 25612},
             GetDescription = function() return 'mock description' end,
             getMovetype = function() return 2 end,
             TableEcho = noop,
@@ -550,6 +559,7 @@ local function make_env(cfg)
         GetFactoryCommands = function(unitID, count)
             return cfg.factory_commands or {}
         end,
+        GetRealBuildQueue = function(unitID) return (cfg.real_build_queue or {})[unitID] end,
         PlaySoundStream = function(track, vol) state.played_streams = state.played_streams or {}; state.played_streams[#state.played_streams + 1] = track end,
         StopSoundStream = noop,
         PauseSoundStream = noop,
@@ -560,7 +570,10 @@ local function make_env(cfg)
             state.shared[#state.shared + 1] = { teamID = teamID, kind = kind }
         end,
         GetCmdDescIndex = function() return 1 end,
-        SetActiveCommand = noop,
+        SetActiveCommand = function(index, mouse, left, right, alt, ctrl, meta, shift)
+            state.set_active = state.set_active or {}
+            state.set_active[#state.set_active + 1] = index
+        end,
         Reload = function(script) state.reload_script = script end,
         CreateDir = noop,
         GetMenuName = function() return "" end,
@@ -593,7 +606,12 @@ local function make_env(cfg)
         alliedCursorsPos = nil,
         Avatar = nil,
         PauseScreen_SetEnabled = noop,
-        crude = nil,
+        crude = {
+            GetHotkey = function(action) return (cfg.hotkeys or {})[action] or '' end,
+            GetHotkeyRaw = function(action) return (cfg.raw_hotkeys or {})[action] end,
+            OpenPath = function(path) state.opened_paths = state.opened_paths or {}; state.opened_paths[#state.opened_paths + 1] = path end,
+            ShowMenu = function() end,
+        },
         LocalColor = nil,
         ToggleShoweco = nil,
     }
@@ -627,6 +645,7 @@ local function make_env(cfg)
         RemoveWidgetCallIn = function(_, name) state.removed_callins = state.removed_callins or {}; state.removed_callins[name] = true end,
         InTweakMode = function() return cfg.in_tweak or false end,
         customCommands = {},
+        commands = cfg.commands or {},
         orderList = {},
         knownWidgets = {},
         actionHandler = {
@@ -672,10 +691,23 @@ local function make_env(cfg)
         Game = { gameSpeed = 30, modDesc = "", version = "mock", gameName = "Zero-K", gameVersion = "1.0", gameID = "mockid", mapName = "SmallDivide", mapSizeX = 8192, mapSizeZ = 8192, mapX = 8192, mapY = 8192 },
         CMD = { SET_FERRY = 31459, RETREAT_ZONE = 31460, ATTACK = 21, GUARD = 21,
             OPT_ALT = 4, OPT_CTRL = 8, OPT_META = 16, OPT_SHIFT = 32, OPT_RIGHT = 64,
-            MOVE = 10, FIGHT = 16 },
-        CMDTYPE = { ICON_MAP = 10 },
+            MOVE = 10, FIGHT = 16, INSERT = 30, REMOVE = 20,
+            ABANDON_PW = 40062, SETHAVEN = 40063, SET_AI_START = 40064, CHEAT_GIVE = 40065,
+            STOP = 12, PATROL = 17, WAIT = 20, REPAIR = 30, RECLAIM = 31, RESURRECT = 32,
+            MANUALFIRE = 20, AIR_MANUALFIRE = 23, AREA_ATTACK = 25, LOAD_UNITS = 75,
+            UNLOAD_UNITS = 76, REPEAT = 65, STOCKPILE = 75, SELFD = 21, PAGES = 32256,
+            MISC_BUILD = 25612, FIRE_STATE = 70, MOVE_STATE = 71, IDLEMODE = 73,
+            TRAJECTORY = 74, AP_FLY_STATE = 72 },
+        CMDTYPE = { ICON_MAP = 10, ICON_MODE = 5 },
         LOG = { ERROR = 2, WARNING = 1, INFO = 0 },
-        UnitDefNames = cfg.unitdefs or {},
+        UnitDefNames = setmetatable(cfg.unitdefs or {}, {
+            __index = function(_, k)
+                if type(k) ~= 'string' then return nil end
+                local sum = 0
+                for i = 1, #k do sum = sum + (k:byte(i) or 0) * i end
+                return {id = 20000 + (sum % 10000), humanName = k, customParams = {}, buildOptions = {}}
+            end,
+        }),
         UnitDefs = cfg.UnitDefs or setmetatable({}, {
             __index = function() return {customParams = {}} end,
         }),
@@ -712,6 +744,16 @@ local function make_env(cfg)
         return math.floor(v * m + 0.5) / m
     end
     env.table.save = function() end
+    setmetatable(env, {
+        __index = function(_, k)
+            if type(k) == 'string' and k:sub(1, 4) == 'CMD_' then
+                local sum = 0
+                for i = 1, #k do sum = sum + k:byte(i) * i end
+                return 40000 + (sum % 20000)
+            end
+            return nil
+        end,
+    })
     env._G = env
     env.GetInfo = function() return env.widget:GetInfo() end
     env.VFS.Include = function(path, _, _)
@@ -728,10 +770,18 @@ local function make_env(cfg)
                 fp:close()
                 local chunk = load(content, cpath, 't', env)
                 if chunk then
-                    local ok, res = pcall(chunk)
-                    if ok then
-                        return res or env
+                    local results = table.pack(pcall(chunk))
+                    if results[1] then
+                        if results.n >= 2 then
+                            return table.unpack(results, 2, results.n)
+                        end
+                        return env
                     end
+                    state.include_errors = state.include_errors or {}
+                    state.include_errors[cpath] = tostring(results[2])
+                else
+                    state.include_errors = state.include_errors or {}
+                    state.include_errors[cpath] = 'load failed'
                 end
                 return callable_empty
             end
@@ -741,7 +791,12 @@ local function make_env(cfg)
     env.include = env.VFS.Include
     if cfg.widget_difficulties then env.widget.difficulties = cfg.widget_difficulties end
     env.UnitDefNames = setmetatable(cfg.unitdefs or {}, {
-        __index = function(_, k) return {id = 1, humanName = k} end,
+        __index = function(_, k)
+            if type(k) ~= 'string' then return nil end
+            local sum = 0
+            for i = 1, #k do sum = sum + (k:byte(i) or 0) * i end
+            return {id = 20000 + (sum % 10000), humanName = k, customParams = {}, buildOptions = {}}
+        end,
     })
     for k, v in pairs(cfg.globals or {}) do env[k] = v end
     return env, state
@@ -1074,6 +1129,58 @@ SCENARIO_CONFIG = {
             301: {'id': 301, 'name': 'corak', 'humanName': 'Ak', 'metalCost': 40, 'buildSpeed': 0, 'customParams': {}, 'health': 120},
         },
         'unit_health': 90,
+    },
+    'gui_rmlui_integral_menu': {
+        'teamlist': [0],
+        'team_units': {0: [1]},
+        'selected_units': [1],
+        'UnitDefs': {
+            1: {'id': 1, 'name': 'factorycloak', 'humanName': 'Cloaky Fabber', 'metalCost': 750,
+                'isFactory': True, 'buildOptions': [5], 'customParams': {}, 'tooltip': 'Produces cloakies'},
+            5: {'id': 5, 'name': 'cloakcon', 'humanName': 'Con', 'metalCost': 60, 'customParams': {}, 'tooltip': 'Constructor'},
+            301: {'id': 301, 'name': 'cortexmex', 'humanName': 'Metal Extractor', 'metalCost': 60, 'customParams': {}, 'tooltip': 'Extracts metal'},
+            302: {'id': 302, 'name': 'cortexsolar', 'humanName': 'Solar Collector', 'metalCost': 75, 'customParams': {}, 'tooltip': 'Makes energy'},
+            400: {'id': 400, 'name': 'cortexpyro', 'humanName': 'Pyro', 'metalCost': 90, 'customParams': {}, 'tooltip': 'Flamethrower bot'},
+        },
+        'unitdefs': {
+            'factorycloak': {'id': 1, 'humanName': 'Cloaky Fabber', 'customParams': {}, 'buildOptions': [5]},
+            'staticmex': {'id': 2, 'humanName': 'Mex', 'customParams': {}},
+            'energywind': {'id': 3, 'humanName': 'Wind', 'customParams': {}},
+            'energysolar': {'id': 4, 'humanName': 'Solar', 'customParams': {}},
+            'cloakcon': {'id': 5, 'humanName': 'Con', 'customParams': {}},
+            'cloakraid': {'id': 6, 'humanName': 'Raider', 'customParams': {}},
+            'factoryshield': {'id': 10, 'humanName': 'Shield', 'customParams': {}},
+            'factoryveh': {'id': 11, 'humanName': 'Veh', 'customParams': {}},
+            'factoryhover': {'id': 12, 'humanName': 'Hover', 'customParams': {}},
+            'factorygunship': {'id': 13, 'humanName': 'Gunship', 'customParams': {}},
+            'factoryplane': {'id': 14, 'humanName': 'Plane', 'customParams': {}},
+            'factoryspider': {'id': 15, 'humanName': 'Spider', 'customParams': {}},
+            'factoryjump': {'id': 16, 'humanName': 'Jump', 'customParams': {}},
+            'factorytank': {'id': 17, 'humanName': 'Tank', 'customParams': {}},
+            'factoryamph': {'id': 18, 'humanName': 'Amph', 'customParams': {}},
+            'factoryship': {'id': 19, 'humanName': 'Ship', 'customParams': {}},
+            'striderhub': {'id': 20, 'humanName': 'Strider Hub', 'customParams': {}},
+        },
+        'commands': [
+            {'id': 2015, 'type': 5, 'name': 'Attack', 'action': 'attack', 'tooltip': 'Attack', 'params': []},
+            {'id': 2065, 'type': 5, 'name': 'Stop', 'action': 'stop', 'tooltip': 'Stop', 'params': []},
+            {'id': 2025, 'type': 5, 'name': 'On/Off', 'action': 'wantonoff', 'tooltip': 'On/Off', 'params': [1, 0]},
+            {'id': -5, 'type': 5, 'name': 'Build Con', 'action': 'buildunit_cloakcon', 'tooltip': 'Build Con', 'params': []},
+        ],
+        'customCommands': [],
+        'factory_commands': [
+            {'id': -301, 'tag': 101, 'options': {'coded': 4}},
+            {'id': -301, 'tag': 102, 'options': {'coded': 4}},
+            {'id': -302, 'tag': 103, 'options': {'coded': 4}},
+        ],
+        'real_build_queue': {1: [{301: 2}, {302: 1}]},
+        'building_id': 400,
+        'unit_health': 50,
+        'build_progress': 0.5,
+        'unit_repeat': False,
+        'modoptions': {},
+        'gameframe': 120,
+        'spectating': False,
     },
 }
 
@@ -2122,6 +2229,85 @@ SCENARIOS = {
         assert(#m.apm == 1 and m.apm[1].apm == '60', 'apm row missing')
         widget:Shutdown()
         assert(__state.removed_models['zk_endgame_window'], 'model not removed')
+    """,
+    'gui_rmlui_integral_menu': """
+        local KEYSYMS_Q = KEYSYMS.Q
+        local dockRegistered = {}
+        WG.RmlUiDocking = {
+            Register = function(name, def)
+                assert(name == 'integralwindow', 'unexpected docking name: ' .. tostring(name))
+                assert(def.GetPosition and def.SetPosition and def.GetSize, 'docking registration incomplete')
+                dockRegistered[name] = def
+                return true
+            end,
+            Unregister = function(name) dockRegistered[name] = nil end,
+        }
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/integral_menu.rml'].shown, 'doc not shown')
+        local m = __state.models['zk_integral_menu']
+        assert(m, 'model not opened')
+        assert(m.visible == false, 'window should start hidden')
+
+        widget:CommandsChanged()
+        assert(m.visible == true, 'window should show with commands present')
+        assert(#m.tabs >= 2, 'expected at least orders + factory tabs, got ' .. tostring(m.tabs and #m.tabs))
+        local has_units_factory, has_orders = false, false
+        for i = 1, #m.tabs do
+            if m.tabs[i].name == 'units_factory' then has_units_factory = true end
+            if m.tabs[i].name == 'orders' then has_orders = true end
+        end
+        assert(has_units_factory, 'units_factory tab missing for factory selection')
+        assert(has_orders, 'orders tab missing')
+        assert(m.queue_visible == true, 'queue row not visible')
+        assert(#m.queue_buttons == 2, 'expected 2 queue buttons, got ' .. tostring(#m.queue_buttons))
+        assert(m.queue_buttons[1].count == 2, 'queue count wrong: ' .. tostring(m.queue_buttons[1].count))
+        assert(m.queue_buttons[1].cmd_id == -301, 'queue cmdID wrong: ' .. tostring(m.queue_buttons[1].cmd_id))
+        assert(m.queue_buttons[1].progress == 0.5, 'build progress wrong: ' .. tostring(m.queue_buttons[1].progress))
+        assert(#m.buttons >= 1 and m.buttons[1].cmd_id == -5, 'factory build button missing from units_factory page')
+        assert(m.state_visible == true, 'state panel not visible')
+        assert(#m.state_buttons >= 1, 'expected state buttons')
+        assert(m.state_buttons[1].cmd_id == 2025, 'state cmdID wrong: ' .. tostring(m.state_buttons[1].cmd_id))
+        assert(m.grid_visible == true, 'grid not visible for current page')
+
+        -- state button click routes through SetActiveCommand
+        local before = __state.set_active and #__state.set_active or 0
+        m.click_state(m.state_buttons[1].cmd_id)
+        local after = __state.set_active and #__state.set_active or 0
+        assert(after == before + 1, 'state click did not call SetActiveCommand')
+
+        -- queue button click inserts into the factory queue
+        local orders = __state.orders and #__state.orders or 0
+        m.click_queue_button(m.queue_buttons[1].cmd_id, m.queue_buttons[1].queue_block)
+        assert(__state.orders and #__state.orders == orders + 1, 'queue click did not insert order')
+        local order = __state.orders[#__state.orders]
+        assert(order.unitID == 1, 'queue insert to wrong factory')
+        assert(order.cmdID == 30, 'queue insert cmdID wrong: ' .. tostring(order.cmdID))
+
+        -- tab switching rebuilds the grid for the selected page
+        m.set_page('orders')
+        assert(m.grid_visible == true, 'orders page grid not visible')
+        assert(#m.buttons >= 2, 'expected order buttons on orders page')
+
+        -- build button click activates the build command
+        local before2 = __state.set_active and #__state.set_active or 0
+        m.click_button(-5)
+        assert(__state.set_active and #__state.set_active == before2 + 1, 'build click did not activate command')
+
+        -- grid hotkey: click the button at grid position (1,1) via Q
+        local keyed = false
+        for i = 1, #m.buttons do
+            if m.buttons[i].x == 1 and m.buttons[i].y == 1 then keyed = true end
+        end
+        if keyed then
+            local setActiveBefore = __state.set_active and #__state.set_active or after
+            widget:KeyPress(KEYSYMS_Q, {ctrl = false}, false)
+            assert(__state.set_active and #__state.set_active > setActiveBefore, 'grid hotkey did not activate a command')
+        end
+
+        widget:Shutdown()
+        assert(__state.removed_models['zk_integral_menu'], 'model not removed')
+        assert(__state.docs['LuaUI/Widgets/rmlui/integral_menu.rml'].closed, 'doc not closed')
+        assert(not dockRegistered['integralwindow'], 'docking registration not removed')
     """,
 }
 

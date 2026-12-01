@@ -8,9 +8,8 @@
 -- Differences from the chili original:
 --   - Presets reference the RmlUi widget names; disabling the chili twins is
 --     kept so the same preset works during coexistence (missing names no-op).
---   - Widgets without RmlUi ports yet (Integral Menu, Selections & CursorTip)
---     are still referenced by their chili names; swap in the RmlUi names when
---     those ports land.
+--   - Selections & CursorTip still referenced by its chili name; swap in the
+--     RmlUi name when that port lands.
 --   - Window positions go through WG.SetWindowPosAndSize (RmlUi docking); they
 --     only affect windows registered with WG.RmlUiDocking under those names,
 --     so ports that have not registered are left at their own defaults.
@@ -51,7 +50,7 @@ local W = {
 	console = "RmlUi Pro Console",
 	econ = "RmlUi Economy Panel 2",
 	coreselector = "RmlUi Core Selector",
-	integral = "Chili Integral Menu",
+	integral = "RmlUi Integral Menu",
 	selections = "Chili Selections & CursorTip v2",
 	chat2 = "RmlUi Chat Console",
 }

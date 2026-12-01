@@ -66,6 +66,12 @@ place. The RmlUi debugger (`RmlUi.SetDebugContext('shared')`) shows the live DOM
 | **RmlUi Loading failure pop-up** | (force a load error) failure popup shows. |
 | **RmlUi Space Waster** | (large team game) warnings show. |
 
+## D2. Command panel (CRITICAL STEP STONE — verify in a dedicated session)
+
+| Widget | What to check |
+|---|---|
+| **RmlUi Integral Menu** (disabled by default — enable via `/luaui enablewidget RmlUi Integral Menu`, chili twin must be disabled first) | Selecting a unit shows the Orders tab with command buttons; selecting a constructor adds Economy/Defence/Special/Units tabs; selecting a factory switches to the factory Units tab with queue row (counts + build progress bar); state buttons (On/Off, Repeat, Fire State) render with correct state icons; left-click issues the command (active command highlights); grid hotkeys (Q/W/E... on QWERTY) activate buttons; tab hotkeys switch tabs; issuing a build command returns to Orders (Construction Closes Tab); factory queue left-click inserts, alt-click moves (right-click removal is DEFERRED — not a bug). Deferred here, do not report as bugs: custom grid hotkey editor, allowclickthrough, fancySkinning variants, radar icon overlays. |
+
 ## D. Utilities / setup phase
 
 | Widget | What to check |
