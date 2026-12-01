@@ -46,7 +46,9 @@ local function ShowStats(ud, x, y)
 	model.mass = math.floor(ud.mass or 0)
 	model.speed = math.floor((ud.speed or 0) * 10) / 10
 	model.x = x
+	if dm then dm:__SetDirty("x") end
 	model.y = y
+	if dm then dm:__SetDirty("y") end
 	model.visible = true
 	dm:__SetDirty("name")
 	dm:__SetDirty("health")

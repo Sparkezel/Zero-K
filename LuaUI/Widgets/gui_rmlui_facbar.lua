@@ -431,6 +431,9 @@ function widget:Initialize()
 	document:Show()
 
 	model.facbar_title = WG.Translate("interface", "factories")
+	if dm then
+		dm:__SetDirty("facbar_title")
+	end
 
 	myTeamID = Spring.GetMyTeamID()
 

@@ -254,6 +254,30 @@ def static_checks():
     return len(widget_files), len(doc_files)
 
 
+def reactivity_checks(widget_files):
+    """Dirty-contract: RmlUi data models are dirty-driven, so every field a
+    widget mutates through its plain Lua model table must be re-marked via
+    __SetDirty/MarkDirty, or the binding never re-evaluates (frozen UI).
+    Also: a document that is Hide()n must have a reachable Show() path."""
+    for path in widget_files:
+        rel = os.path.relpath(path, REPO)
+        src = open(path, encoding='utf-8', errors='replace').read()
+        if 'OpenDataModel' not in src:
+            continue
+        written = set()
+        for m in re.finditer(r'\bmodel\.(\w+)\s*=\s*([^\n]+)', src):
+            if m.group(2).lstrip().startswith('function'):
+                continue
+            written.add(m.group(1))
+        marked = set(re.findall(r'__SetDirty\(\s*[\'"](\w+)[\'"]', src))
+        for m in re.finditer(r'MarkDirty\(([^)]*)\)', src):
+            marked.update(re.findall(r'[\'"](\w+)[\'"]', m.group(1)))
+        for field in sorted(written - marked):
+            fail(f'{rel}: model field "{field}" written without a matching __SetDirty/MarkDirty')
+        if ':Hide()' in src and ':Show()' not in src:
+            fail(f'{rel}: document hidden with no reachable Show() path')
+
+
 # ---------------------------------------------------------------------------
 # runtime harness (lupa)
 # ---------------------------------------------------------------------------
@@ -1670,7 +1694,7 @@ SCENARIOS = {
     """,
     'gui_rmlui_field_factory': """
         widget:Initialize()
-        assert(not __state.docs['LuaUI/Widgets/rmlui/field_factory.rml'].shown, 'window should start hidden')
+        assert(not __state.models['zk_field_factory'].visible, 'window should start hidden')
 
         widget:CommandNotify(38693, {300}, {})
         local m = __state.models['zk_field_factory']
@@ -2050,8 +2074,10 @@ def main():
     n_widgets, n_docs = static_checks()
     print(f'static stage: {n_widgets} widgets, {n_docs} documents checked')
 
+    widget_files = sorted(glob.glob(os.path.join(REPO, WIDGET_GLOB)))
+    reactivity_checks(widget_files)
+
     if not args.skip_runtime:
-        widget_files = sorted(glob.glob(os.path.join(REPO, WIDGET_GLOB)))
         n = runtime_checks(widget_files)
         print(f'runtime stage: {n} widgets executed')
 

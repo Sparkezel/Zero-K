@@ -235,9 +235,12 @@ local function UpdateAnger()
 	local curTime = Spring.GetGameSeconds()
 	local angerPercent = (curTime / (gameInfo.queenTime or 1)) * 100
 	model.anger_color = GetColor(math.min(angerPercent, 100))
+	if dm then dm:__SetDirty("anger_color") end
 	model.anger_text = "Hive Anger : " .. math.floor(angerPercent) .. "%"
+	if dm then dm:__SetDirty("anger_text") end
 	if (angerPercent < 100) and (not endlessMode) then
 		model.anger_text = model.anger_text .. " (" .. FormatTime((gameInfo.queenTime or 0) - curTime) .. " left)"
+		if dm then dm:__SetDirty("anger_text") end
 	end
 	if dm then
 		dm.anger_text = model.anger_text
@@ -253,14 +256,21 @@ local function UpdateRules()
 
 	local chickenCount, chickenKills = GetCount("Count"), GetCount("Kills")
 	model.chickens_text = "Chickens alive/killed : " .. chickenCount .. "/" .. chickenKills
+	if dm then dm:__SetDirty("chickens_text") end
 	model.burrows_text = "Burrows alive/killed : " .. gameInfo[roostName .. "Count"] .. "/" .. gameInfo[roostName .. "Kills"]
+	if dm then dm:__SetDirty("burrows_text") end
 	model.aggro_text = "Player aggression rating: " .. ("%.3f"):format(gameInfo["humanAggro"])
+	if dm then dm:__SetDirty("aggro_text") end
 	model.aggro_color = GetColorAggression(gameInfo["humanAggro"])
+	if dm then dm:__SetDirty("aggro_color") end
 	model.tech_text = "Tech progress modifier : " .. FormatTime(gameInfo["techAccel"])
+	if dm then dm:__SetDirty("tech_text") end
 
 	if (gameInfo.lagging == 1) then
 		model.mode_text = "Anti-Lag Enabled"
+		if dm then dm:__SetDirty("mode_text") end
 		model.mode_color = "rgba(255, 51, 51, 255)"
+		if dm then dm:__SetDirty("mode_color") end
 	else
 		local substr = ''
 		if eggs and speed then
@@ -271,7 +281,9 @@ local function UpdateRules()
 			substr = " (Speed)"
 		end
 		model.mode_text = "Mode: " .. (configs.difficulties[gameInfo.difficulty] or '?') .. substr
+		if dm then dm:__SetDirty("mode_text") end
 		model.mode_color = "rgba(255, 255, 255, 255)"
+		if dm then dm:__SetDirty("mode_color") end
 	end
 
 	if dm then
@@ -292,6 +304,7 @@ end
 local function ShowWaveMessage()
 	model.wave_lines = waveMessage
 	model.wave_active = true
+	if dm then dm:__SetDirty("wave_active") end
 	if dm then
 		local t = dm:__GetTable()
 		t.wave_lines = waveMessage
@@ -360,6 +373,7 @@ end
 function widget:Update()
 	if model.wave_active and waveTime and Spring.DiffTimers(Spring.GetTimer(), waveTime) > 5 then
 		model.wave_active = false
+		if dm then dm:__SetDirty("wave_active") end
 		if dm then
 			dm.wave_active = false
 		end

@@ -95,9 +95,13 @@ local function SyncPersistent()
 	model.persistent_visible = (msg ~= nil)
 	model.persistent_text = msg and msg.text or ""
 	model.persistent_image = msg and msg.image or ""
+	if dm then dm:__SetDirty("persistent_image") end
 	model.has_prev = persistentMsgIndex > 1
+	if dm then dm:__SetDirty("has_prev") end
 	model.has_next = persistentMsgIndex < #persistentMsgHistory
+	if dm then dm:__SetDirty("has_next") end
 	model.msg_count = (#persistentMsgHistory > 1) and (persistentMsgIndex .. "/" .. #persistentMsgHistory) or ""
+	if dm then dm:__SetDirty("msg_count") end
 	if dm then
 		dm:__SetDirty("persistent_visible")
 		dm:__SetDirty("persistent_text")
@@ -153,8 +157,11 @@ end
 local function SyncConvo()
 	local data = convoQueue[1]
 	model.convo_visible = (data ~= nil)
+	if dm then dm:__SetDirty("convo_visible") end
 	model.convo_text = data and data.text or ""
+	if dm then dm:__SetDirty("convo_text") end
 	model.convo_image = data and data.image or ""
+	if dm then dm:__SetDirty("convo_image") end
 end
 
 local function ShowConvoBox(data)
@@ -225,6 +232,7 @@ function widget:GameFrame(n)
 		ClearConvoBox(false)
 	end
 	model.next_visible = GetHaveNextButton() and Spring.GetGameRulesParam("tutorial_show_next_button") == 1
+	if dm then dm:__SetDirty("next_visible") end
 end
 
 function widget:Initialize()

@@ -18,3 +18,10 @@ jobs:
         run: pip install lupa
       - name: Validate RmlUi ports
         run: python3 tools/rmlui/validate.py
+      - name: Core unit tests
+        run: |
+          for t in tools/rmlui/test_*.py; do
+            echo "::group::$t"
+            python3 "$t"
+            echo "::endgroup::"
+          done

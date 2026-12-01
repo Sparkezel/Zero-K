@@ -90,6 +90,7 @@ model = {
 			Spring.GiveOrder(CMD_FIELD_FAC_UNIT_TYPE, {-1}, 0)
 		end
 		model.visible = false
+		if dm then dm:__SetDirty("visible") end
 	end,
 }
 
@@ -169,6 +170,7 @@ end
 
 local function GenerateOptionsSelector(factoryID)
 	model.visible = false
+	if dm then dm:__SetDirty("visible") end
 
 	local unitDefID = Spring.ValidUnitID(factoryID) and Spring.GetUnitDefID(factoryID)
 	if not unitDefID then
@@ -203,7 +205,9 @@ local function GenerateOptionsSelector(factoryID)
 
 	model.buttons = {}
 	model.has_warning = stunned
+	if dm then dm:__SetDirty("has_warning") end
 	model.warning_text = (stunned and ((inbuild and "Warning: Factory must be complete") or "Warning: Factory must be functional")) or ''
+	if dm then dm:__SetDirty("warning_text") end
 
 	for i = 1, #buildList do
 		local buildDefID = buildList[i]
@@ -227,8 +231,11 @@ local function GenerateOptionsSelector(factoryID)
 
 	winX, winY, winW, winH = x, y, width, height
 	model.x = x .. "px"
+	if dm then dm:__SetDirty("x") end
 	model.y = y .. "px"
+	if dm then dm:__SetDirty("y") end
 	model.visible = true
+	if dm then dm:__SetDirty("visible") end
 end
 
 function widget:CommandNotify(cmdID, params, options)
@@ -245,6 +252,7 @@ function widget:MousePress(x, y, button)
 		end
 		if not IsAboveWindow(x, y) then
 			model.visible = false
+			if dm then dm:__SetDirty("visible") end
 			Spring.GiveOrder(CMD_FIELD_FAC_UNIT_TYPE, {-1}, 0)
 		end
 	end
@@ -275,7 +283,7 @@ function widget:Initialize()
 		widgetHandler:RemoveWidget(self)
 		return
 	end
-	document:Hide()
+	document:Show()
 end
 
 function widget:Shutdown()

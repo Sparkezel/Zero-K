@@ -98,6 +98,7 @@ options = {
 		value = 0.8, min = 0, max = 1, step = 0.01,
 		OnChange = function(self)
 			model.bg_color = "rgba(255,255,255," .. math.floor((self.value or 0.7)*255) .. ")"
+			if dm then dm:__SetDirty("bg_color") end
 		end,
 	},
 	minCostMult = {

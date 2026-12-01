@@ -169,6 +169,7 @@ end
 local function ActionGUI()
 	guiShown = not guiShown
 	model.visible = guiShown
+	if dm then dm:__SetDirty("visible") end
 	if guiShown then
 		RefreshModel()
 		if document then document:Show() end

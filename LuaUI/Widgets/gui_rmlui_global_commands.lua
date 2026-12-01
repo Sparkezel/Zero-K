@@ -31,6 +31,7 @@ model = {
 	teamcolor_img = "LuaUI/images/map/minimap_colors_simple.png",
 	toggle_overlay = function()
 		model.overlay_open = not model.overlay_open
+		if dm then dm:__SetDirty("overlay_open") end
 	end,
 	press = function(id)
 		local entry = registry[id]
@@ -208,6 +209,7 @@ local function RegisterOverlayButtons()
 			action = ResolveAction(optionKey),
 			onClick = function()
 				model.overlay_open = false
+				if dm then dm:__SetDirty("overlay_open") end
 			end,
 		}
 		registry[id] = entry
@@ -241,6 +243,7 @@ local overlayImageMap = {}
 
 function options.background_opacity.OnChange(self)
 	model.bg = string.format("rgba(255, 255, 255, %i)", math.floor(self.value * 255))
+	if dm then dm:__SetDirty("bg") end
 end
 
 function widget:Update()
@@ -274,11 +277,14 @@ function widget:Initialize()
 	RegisterFixedButtons()
 
 	model.bg = string.format("rgba(255, 255, 255, %i)", math.floor(options.background_opacity.value * 255))
+	if dm then dm:__SetDirty("bg") end
 
 	local teamcolorOption = WG.GetWidgetOption("Local Team Colors", "Settings/Interface/Team Colors", "colorSetting")
 	if teamcolorOption and teamcolorOption.items then
 		model.has_teamcolor = true
+		if dm then dm:__SetDirty("has_teamcolor") end
 		model.teamcolor_items = teamcolorOption.items
+		if dm then dm:__SetDirty("teamcolor_items") end
 	end
 
 	dm = rmlContext:OpenDataModel(MODEL_NAME, model)

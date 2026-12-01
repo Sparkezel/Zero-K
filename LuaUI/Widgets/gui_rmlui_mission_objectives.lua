@@ -46,6 +46,13 @@ local open = false
 
 local CyclePointsOrUnits
 
+local function MarkDirty(...)
+	if not dm then return end
+	for i = 1, select('#', ...) do
+		dm:__SetDirty((select(i, ...)))
+	end
+end
+
 local model
 model = {
 	open = false,
@@ -54,14 +61,19 @@ model = {
 	toggle_open = function()
 		open = not open
 		model.open = open
+		if dm then dm:__SetDirty("open") end
 		if open and unread then
 			unread = false
 			model.unread = false
+			if dm then dm:__SetDirty("unread") end
 		end
+		MarkDirty("open", "unread")
 	end,
 	minimize = function()
 		open = false
 		model.open = false
+		if dm then dm:__SetDirty("open") end
+		MarkDirty("open", "unread")
 	end,
 	click_objective = function(i)
 		local id = objectiveOrder[i]
@@ -212,6 +224,8 @@ local function AddObjective(id, title, description, pos, status, color)
 		if not unread then
 			unread = true
 			model.unread = true
+			if dm then dm:__SetDirty("unread") end
+			MarkDirty("unread")
 		end
 	end
 end

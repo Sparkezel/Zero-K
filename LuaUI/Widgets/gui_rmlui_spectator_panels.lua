@@ -118,9 +118,13 @@ function widget:GameFrame(n)
 	end
 
 	model.visible = true
+	if dm then dm:__SetDirty("visible") end
 	model.time_text = GetTimeString()
+	if dm then dm:__SetDirty("time_text") end
 	model.left_name = allyTeamData[1].name
+	if dm then dm:__SetDirty("left_name") end
 	model.right_name = allyTeamData[2].name
+	if dm then dm:__SetDirty("right_name") end
 
 	for sideID = 1, 2 do
 		local teams = Spring.GetTeamList(allyTeamData[sideID].allyTeamID)

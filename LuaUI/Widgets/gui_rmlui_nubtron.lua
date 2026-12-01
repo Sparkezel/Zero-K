@@ -228,6 +228,13 @@ local function SyncModel()
 	end
 	model.portrait = imageToUse
 	model.want_click = core.GetWantClick()
+	if dm then
+		dm:__SetDirty("title_text")
+		dm:__SetDirty("tip_text")
+		dm:__SetDirty("blurb_text")
+		dm:__SetDirty("portrait")
+		dm:__SetDirty("want_click")
+	end
 end
 
 --------------------------------------------------------------------------------
@@ -381,6 +388,7 @@ function widget:Initialize()
 	document:Show()
 
 	model.visible = true
+	if dm then dm:__SetDirty("visible") end
 
 	curTaskNumFix = nil
 	myTeamID = Spring.GetLocalTeamID()

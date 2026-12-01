@@ -283,6 +283,11 @@ function model.toggleBacklog()
 	dm:__SetDirty("backlog_shown")
 end
 
+function model.toggleConsole()
+	model.console_enabled = not model.console_enabled
+	dm:__SetDirty("console_enabled")
+end
+
 function model.lineClick(id)
 	if not options.clickable_points.value then
 		return
@@ -512,6 +517,8 @@ function widget:KeyPress(key, modifier, isRepeat)
 			firstEnter = false
 		end
 		WG.enteringText = true
+	elseif KEYSYMS and key == KEYSYMS.F9 then
+		model.toggleConsole()
 	else
 		WG.enteringText = false
 	end

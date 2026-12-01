@@ -332,8 +332,10 @@ end
 local function OpenPath(path, noShow)
 	curPath = path or ''
 	model.title = CapCase(curPath ~= '' and (string.match(curPath, '[^/]+$') or curPath) or 'Main Menu')
+	if dm then dm:__SetDirty("title") end
 	local pathexploded = explode('/', curPath)
 	model.has_back = (curPath ~= '')
+	if dm then dm:__SetDirty("has_back") end
 	pathTrail[#pathTrail + 1] = curPath
 	BuildMenu(curPath)
 	if document and not noShow then
@@ -537,7 +539,9 @@ model = {
 		local parent = table.concat(pathexploded, '/')
 		curPath = parent
 		model.title = CapCase(parent ~= '' and (string.match(parent, '[^/]+$') or parent) or 'Main Menu')
+		if dm then dm:__SetDirty("title") end
 		model.has_back = (parent ~= '')
+		if dm then dm:__SetDirty("has_back") end
 		BuildMenu(parent)
 	end,
 	close = function()

@@ -299,9 +299,13 @@ function widget:Initialize()
 	end
 
 	model.self_name = allyTeams[myAllyTeam].name
+	if dm then dm:__SetDirty("self_name") end
 	model.self_name_color = RgbToCss(allyTeams[myAllyTeam].color)
+	if dm then dm:__SetDirty("self_name_color") end
 	model.other_name = allyTeams[enemyAllyTeam].name
+	if dm then dm:__SetDirty("other_name") end
 	model.other_name_color = RgbToCss(allyTeams[enemyAllyTeam].color)
+	if dm then dm:__SetDirty("other_name_color") end
 
 	document = rmlContext:LoadDocument(DOC_PATH, widget)
 	if not document then
