@@ -4,12 +4,14 @@
 		@import url("LuaUI/Configs/rmlui/zk_theme.rcss");
 
 		#nuke-window {
-			left: 5dp;
-			right: 5dp;
+			left: 0dp;
+			right: 0dp;
+			top: 0dp;
 			bottom: 0dp;
 			background-color: rgba(0, 0, 0, 0);
 			border: 0dp;
 			padding: 0dp;
+			pointer-events: none;
 		}
 
 		#nuke-text {

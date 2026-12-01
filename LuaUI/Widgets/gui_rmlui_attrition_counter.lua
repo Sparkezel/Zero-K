@@ -171,24 +171,24 @@ local function UpdateCounters()
 
 	local rate = allyTeams[myAllyTeam].rate
 	local caption
-	if rate < 0 then caption = 'N/A'; model.rate_color = grey_css
-	elseif rate > 9.99 then caption = 'PWN!'; model.rate_color = blue_css
+	if rate < 0 then caption = 'N/A'; dm.rate_color = grey_css
+	elseif rate > 9.99 then caption = 'PWN!'; dm.rate_color = blue_css
 	else
 		caption = tostring(floor(rate*100))..'%'
-		model.rate_color = RgbToCss({
+		dm.rate_color = RgbToCss({
 			cap(3-rate*2),
 			cap(2*rate-1),
 			cap((rate-2) / 2),
 			1})
 	end
 
-	model.rate_text = caption
+	dm.rate_text = caption
 
-	model.own_units = allyTeams[enemyAllyTeam].lostUnits
-	model.own_metal = '/ '..floor(allyTeams[enemyAllyTeam].lostMetal)
+	dm.own_units = allyTeams[enemyAllyTeam].lostUnits
+	dm.own_metal = '/ '..floor(allyTeams[enemyAllyTeam].lostMetal)
 
-	model.other_units = allyTeams[myAllyTeam].lostUnits
-	model.other_metal = '/ '..floor(allyTeams[myAllyTeam].lostMetal)
+	dm.other_units = allyTeams[myAllyTeam].lostUnits
+	dm.other_metal = '/ '..floor(allyTeams[myAllyTeam].lostMetal)
 end
 
 local function UpdateTooltips()
@@ -199,7 +199,7 @@ local function UpdateTooltips()
 		local t = teams[team]
 		ttip = ttip..(t.name or 'Unnamed Player')..':  '..floor(t.lostUnits)..' / '..floor(t.lostMetal).."\n"
 	end
-	model.self_tip = ttip
+	dm.self_tip = ttip
 
 	at = allyTeams[enemyAllyTeam]
 	ttip = at.name..'\n\n'..'Units Lost: \t\t\t'..floor(at.lostUnits)
@@ -208,7 +208,7 @@ local function UpdateTooltips()
 		local t = teams[team]
 		ttip = ttip..(t.name or 'Unnamed Player')..':  '..floor(t.lostUnits)..' / '..floor(t.lostMetal).."\n"
 	end
-	model.other_tip = ttip
+	dm.other_tip = ttip
 end
 
 local function UpdateRates()
@@ -299,9 +299,13 @@ function widget:Initialize()
 	end
 
 	model.self_name = allyTeams[myAllyTeam].name
+	if dm then dm:__SetDirty("self_name") end
 	model.self_name_color = RgbToCss(allyTeams[myAllyTeam].color)
+	if dm then dm:__SetDirty("self_name_color") end
 	model.other_name = allyTeams[enemyAllyTeam].name
+	if dm then dm:__SetDirty("other_name") end
 	model.other_name_color = RgbToCss(allyTeams[enemyAllyTeam].color)
+	if dm then dm:__SetDirty("other_name_color") end
 
 	document = rmlContext:LoadDocument(DOC_PATH, widget)
 	if not document then

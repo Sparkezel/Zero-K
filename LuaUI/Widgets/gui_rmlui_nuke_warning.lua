@@ -63,7 +63,9 @@ local function UpdateFlashStateDefs()
 	}
 
 	model.color = RgbaString(flashStateDefs[1].color, flashStateDefs[1].color[4])
+	if dm then dm:__SetDirty("color") end
 	model.text_shadow = "0dp 0dp 3dp " .. RgbaString(flashStateDefs[1].shadow, flashStateDefs[1].shadow[4])
+	if dm then dm:__SetDirty("text_shadow") end
 
 	if currentlyShown then
 		UpdateFont(flashState)
@@ -159,6 +161,7 @@ function widget:Initialize()
 
 	WG.InitializeTranslation (languageChanged, GetInfo().name)
 	model.caption = WG.Translate ("interface", "nuclear_launch_detected")
+	if dm then dm:__SetDirty("caption") end
 	dm.caption = model.caption
 	UpdateFlashStateDefs()
 	UpdateLayout()

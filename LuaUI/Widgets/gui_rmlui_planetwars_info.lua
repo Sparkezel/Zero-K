@@ -23,6 +23,14 @@ local DOC_PATH = "LuaUI/Widgets/rmlui/planetwars_info.rml"
 
 local rmlContext, document, dm
 
+-- Data models are dirty-driven: re-evaluate bindings after mutating fields.
+local function MarkDirty(...)
+	if not dm then return end
+	for i = 1, select('#', ...) do
+		dm:__SetDirty((select(i, ...)))
+	end
+end
+
 local imageDir = "LuaUI/Configs/Factions/"
 
 local STRUCTURE_HEIGHT = 16
@@ -86,12 +94,18 @@ model = {
 	instructions_text = '',
 	toggle_teleport = function()
 		model.teleport_visible = not model.teleport_visible
+		if dm then dm:__SetDirty("teleport_visible") end
+		MarkDirty("teleport_visible")
 	end,
 	toggle_instructions = function()
 		model.instructions_visible = not model.instructions_visible
+		if dm then dm:__SetDirty("instructions_visible") end
+		MarkDirty("instructions_visible")
 	end,
 	close_instructions = function()
 		model.instructions_visible = false
+		if dm then dm:__SetDirty("instructions_visible") end
+		MarkDirty("instructions_visible")
 	end,
 }
 
@@ -213,19 +227,28 @@ local function CheckEvacuationState(forceUpdate)
 	evacuable = false
 
 	model.teleport_image_visible = false
+	if dm then dm:__SetDirty("teleport_image_visible") end
 	model.progress_visible = false
+	if dm then dm:__SetDirty("progress_visible") end
 
 	if evacuateState == EVAC_STATE.NO_WORMHOLE then
 		model.evac_state_text = strings.evac_no_wormhole
+		if dm then dm:__SetDirty("evac_state_text") end
 	elseif evacuateState == EVAC_STATE.NOTHING_TO_EVAC then
 		model.evac_state_text = strings.evac_nothing_to_evac
+		if dm then dm:__SetDirty("evac_state_text") end
 	elseif evacuateState == EVAC_STATE.WORMHOLE_DESTROYED then
 		model.evac_state_text = strings.evac_wormhole_destroyed
+		if dm then dm:__SetDirty("evac_state_text") end
 	else
 		model.evac_state_text = strings.evac_broken
+		if dm then dm:__SetDirty("evac_state_text") end
 	end
 	model.teleport_label = model.evac_state_text
+	if dm then dm:__SetDirty("teleport_label") end
 	model.teleport_label_color = 'rgba(128,128,128,255)'
+	if dm then dm:__SetDirty("teleport_label_color") end
+	MarkDirty("teleport_image_visible", "evac_state_text", "teleport_label", "teleport_label_color", "progress_visible")
 	return false
 end
 
@@ -235,14 +258,20 @@ local function UpdateBar()
 	local numChargesNew = math.floor(current/needed)
 
 	model.progress_pct = math.floor(current/needed * 100 + 0.5) .. "%"
+	if dm then dm:__SetDirty("progress_pct") end
+	MarkDirty("progress_pct", "teleport_label", "teleport_label_color")
 
 	if numChargesNew ~= numCharges then
 		if (numChargesNew > 0) then
 			model.teleport_label = strings.evac_ready
+			if dm then dm:__SetDirty("teleport_label") end
 			model.teleport_label_color = 'rgba(0,255,32,255)'
+			if dm then dm:__SetDirty("teleport_label_color") end
 		else
 			model.teleport_label = strings.evac_charging
+			if dm then dm:__SetDirty("teleport_label") end
 			model.teleport_label_color = 'rgba(128,128,128,255)'
+			if dm then dm:__SetDirty("teleport_label_color") end
 		end
 
 		numCharges = numChargesNew
@@ -256,6 +285,7 @@ local function InitTeleportWindow()
 	RebuildStructures()
 
 	model.teleport_visible = true
+	if dm then dm:__SetDirty("teleport_visible") end
 	teleportInitialized = true
 end
 
@@ -284,35 +314,53 @@ local function CreateFactionDisplay()
 	local defender = modoptions.defendingfaction
 
 	model.planet_text = WG.Translate("interface", "planet", {planet = planet})
+	if dm then dm:__SetDirty("planet_text") end
+	MarkDirty("planet_text", "attacker_visible", "attacker_icon", "attacker_icon_visible", "attacker_name", "attacker_color", "defender_visible", "defender_icon", "defender_icon_visible", "defender_name", "defender_color")
 
 	if not attacker then
 		model.attacker_visible = true
+		if dm then dm:__SetDirty("attacker_visible") end
 		model.attacker_name = "No attacker"
+		if dm then dm:__SetDirty("attacker_name") end
 		model.attacker_color = 'rgba(255,255,255,255)'
+		if dm then dm:__SetDirty("attacker_color") end
 	else
 		local attackerIcon = imageDir .. attacker .. ".png"
 		if VFS.FileExists(attackerIcon) then
 			model.attacker_icon = attackerIcon
+			if dm then dm:__SetDirty("attacker_icon") end
 			model.attacker_icon_visible = true
+			if dm then dm:__SetDirty("attacker_icon_visible") end
 		end
 		model.attacker_visible = true
+		if dm then dm:__SetDirty("attacker_visible") end
 		model.attacker_name = modoptions.attackingfactionname
+		if dm then dm:__SetDirty("attacker_name") end
 		model.attacker_color = HexToRgba(modoptions.attackingfactioncolor)
+		if dm then dm:__SetDirty("attacker_color") end
 	end
 
 	if not defender then
 		model.defender_visible = true
+		if dm then dm:__SetDirty("defender_visible") end
 		model.defender_name = "No defender"
+		if dm then dm:__SetDirty("defender_name") end
 		model.defender_color = 'rgba(255,255,255,255)'
+		if dm then dm:__SetDirty("defender_color") end
 	else
 		local defenderIcon = imageDir .. defender .. ".png"
 		if VFS.FileExists(defenderIcon) then
 			model.defender_icon = defenderIcon
+			if dm then dm:__SetDirty("defender_icon") end
 			model.defender_icon_visible = true
+			if dm then dm:__SetDirty("defender_icon_visible") end
 		end
 		model.defender_visible = true
+		if dm then dm:__SetDirty("defender_visible") end
 		model.defender_name = modoptions.defendingfactionname
+		if dm then dm:__SetDirty("defender_name") end
 		model.defender_color = HexToRgba(modoptions.defendingfactioncolor)
+		if dm then dm:__SetDirty("defender_color") end
 	end
 end
 
@@ -374,7 +422,10 @@ end
 
 local function CreateGoalWindow()
 	model.instructions_title = strings.pw_battle_instructions
+	if dm then dm:__SetDirty("instructions_title") end
 	model.instructions_text = GetInstructions()
+	if dm then dm:__SetDirty("instructions_text") end
+	MarkDirty("instructions_title", "instructions_text")
 end
 
 --------------------------------------------------------------------------------
@@ -383,6 +434,8 @@ function widget:GameFrame(n)
 	if n%120 == 1 and (not IsSpec()) then
 		if model.faction_visible and (not DEBUG_MODE) then
 			model.faction_visible = false
+			if dm then dm:__SetDirty("faction_visible") end
+			MarkDirty("faction_visible")
 		end
 	end
 	if n%10 == 3 then
@@ -403,9 +456,12 @@ local function languageChanged ()
 	end
 	if model.instructions_visible then
 		model.instructions_title = strings.pw_battle_instructions
+		if dm then dm:__SetDirty("instructions_title") end
 	end
 	model.instructions_text = GetInstructions()
+	if dm then dm:__SetDirty("instructions_text") end
 	model.planet_text = WG.Translate("interface", "planet", {planet = Spring.GetModOptions().planet})
+	if dm then dm:__SetDirty("planet_text") end
 	if teleportInitialized then
 		UpdateTeleportWindow(true)
 	end

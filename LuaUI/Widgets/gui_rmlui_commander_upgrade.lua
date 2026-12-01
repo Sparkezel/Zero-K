@@ -53,17 +53,21 @@ local function SyncSlots()
 		}
 	end
 	model.slots = slots
+	if dm then dm:__SetDirty("slots") end
 	model.active_slot = activeSlotIndex or 0
+	if dm then dm:__SetDirty("active_slot") end
 end
 
 local function SyncReplacements()
 	if not activeSlotIndex then
 		model.replacements = {}
+		if dm then dm:__SetDirty("replacements") end
 		return
 	end
 	local slotData = upgradeSlots and upgradeSlots[activeSlotIndex]
 	if not slotData then
 		model.replacements = {}
+		if dm then dm:__SetDirty("replacements") end
 		return
 	end
 	local replacementSet = core.GetNewReplacementSet(upgradeLevel, upgradeChassis, slotData.slotAllows, activeSlotIndex)
@@ -78,6 +82,7 @@ local function SyncReplacements()
 		}
 	end
 	model.replacements = replacements
+	if dm then dm:__SetDirty("replacements") end
 end
 
 local function SyncCosts()
@@ -90,7 +95,9 @@ end
 local function UpdateMorphCost(newCost)
 	newCost = ((newCost or 0) + morphBaseCost)
 	model.cost = math.floor(costMultiplier * newCost)
+	if dm then dm:__SetDirty("cost") end
 	model.time = math.floor(newCost / morphBuildPower)
+	if dm then dm:__SetDirty("time") end
 end
 
 --------------------------------------------------------------------------------
@@ -99,8 +106,10 @@ end
 
 local function HideMainWindow()
 	model.visible = false
+	if dm then dm:__SetDirty("visible") end
 	activeSlotIndex = nil
 	model.replacements = {}
+	if dm then dm:__SetDirty("replacements") end
 	SyncSlots()
 end
 
@@ -143,7 +152,9 @@ local function OpenModuleWindow(unitID)
 
 	activeSlotIndex = nil
 	model.visible = true
+	if dm then dm:__SetDirty("visible") end
 	model.replacements = {}
+	if dm then dm:__SetDirty("replacements") end
 	SyncSlots()
 	UpdateMorphCost(0)
 end
@@ -153,6 +164,7 @@ model.select_slot = function(slotIndex)
 		activeSlotIndex = nil
 		HideMainWindow()
 		model.visible = true
+		if dm then dm:__SetDirty("visible") end
 		return
 	end
 	activeSlotIndex = slotIndex
@@ -167,6 +179,7 @@ model.pick_module = function(moduleDefID)
 	core.UpdateSlotModule(activeSlotIndex, moduleDefID)
 	activeSlotIndex = nil
 	model.replacements = {}
+	if dm then dm:__SetDirty("replacements") end
 	SyncSlots()
 	UpdateMorphCost(0)
 end
@@ -255,7 +268,7 @@ function widget:Initialize()
 		widgetHandler:RemoveWidget(self)
 		return
 	end
-	document:Hide()
+	document:Show()
 end
 
 function widget:Shutdown()

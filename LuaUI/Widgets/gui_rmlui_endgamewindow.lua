@@ -29,6 +29,16 @@ local DOC_PATH = "LuaUI/Widgets/rmlui/endgame_window.rml"
 
 local rmlContext, document, dm
 
+-- Data models are dirty-driven: re-evaluate a binding after mutating its field.
+local function MarkDirty(...)
+	if not dm then
+		return
+	end
+	for i = 1, select('#', ...) do
+		dm:__SetDirty((select(i, ...)))
+	end
+end
+
 --------------------------------------------------------------------------------
 --------------------------------------------------------------------------------
 -- Constants and parameters
@@ -83,18 +93,28 @@ model = {
 	chart_points = {},
 	show_tab = function(tab)
 		model.tab = tab
+		if dm then dm:__SetDirty("tab") end
 		model.tab_is_awards = (tab == 'awards')
+		if dm then dm:__SetDirty("tab_is_awards") end
 		model.tab_is_stats = (tab == 'stats')
+		if dm then dm:__SetDirty("tab_is_stats") end
 		model.tab_is_apm = (tab == 'apm')
+		if dm then dm:__SetDirty("tab_is_apm") end
 		model.awards_visible = (tab == 'awards')
+		if dm then dm:__SetDirty("awards_visible") end
 		model.stats_visible = (tab == 'stats')
+		if dm then dm:__SetDirty("stats_visible") end
 		model.apm_visible = (tab == 'apm')
+		if dm then dm:__SetDirty("apm_visible") end
+		MarkDirty("tab", "tab_is_awards", "tab_is_stats", "tab_is_apm", "awards_visible", "stats_visible", "apm_visible")
 	end,
 	select_stat = function(key)
 		model.selected_stat = key
+		if dm then dm:__SetDirty("selected_stat") end
 		for i = 1, #model.stat_options do
 			model.stat_options[i].selected = (model.stat_options[i].key == key)
 		end
+		MarkDirty("selected_stat", "stat_options")
 		UpdateChart()
 	end,
 	exit = function()
@@ -169,6 +189,7 @@ local function SetAwardList(awardList)
 	-- Registered as a global
 	-- Called from awards.lua gadget
 	model.awards = {}
+	if dm then dm:__SetDirty("awards") end
 	local order = {}
 	for teamID, awards in pairs(awardList) do
 		local playerHasAward = false
@@ -185,6 +206,7 @@ local function SetAwardList(awardList)
 			}
 		end
 	end
+	MarkDirty("awards")
 end
 
 --------------------------------------------------------------------------------
@@ -209,6 +231,7 @@ local function SetAPMStats(teamID, stats)
 		kpm = stats.KPM,
 		apm = stats.APM,
 	}
+	MarkDirty("apm")
 end
 
 function AddPlayerStatsToPanel(stats)
@@ -331,6 +354,8 @@ UpdateChart = function()
 		points[i] = entry
 	end
 	model.chart_points = points
+	if dm then dm:__SetDirty("chart_points") end
+	MarkDirty("chart_points")
 end
 
 --------------------------------------------------------------------------------
@@ -339,6 +364,7 @@ end
 
 local function ShowTab(tab)
 	model.tab = tab
+	if dm then dm:__SetDirty("tab") end
 end
 
 local documentVisible = false
@@ -374,9 +400,11 @@ local function SetupControls()
 	ToggleStatsGraph(false)
 
 	model.caption_text = endgame_caption or ''
+	if dm then dm:__SetDirty("caption_text") end
 	model.caption_color = endgame_fontcolor and
 		string.format("rgba(%d,%d,%d,255)", floor(endgame_fontcolor[1]*255), floor(endgame_fontcolor[2]*255), floor(endgame_fontcolor[3]*255))
 		or 'rgba(255,255,255,255)'
+	MarkDirty("caption_text", "caption_color")
 end
 
 local function SetEndgameCaption(winners)
@@ -465,6 +493,8 @@ function widget:Initialize()
 	SetTeamNamesAndColors()
 	spec = Spring.GetSpectatingState()
 	Spring.SendCommands("endgraph 0")
+	WG.AddPlayerStatsToPanel = AddPlayerStatsToPanel
+	widgetHandler:RegisterGlobal("SetAwardList", SetAwardList)
 
 	SetupControls()
 	document:Hide()
@@ -485,9 +515,11 @@ function widget:Update(dt)
 	end
 
 	model.caption_text = endgame_caption or ''
+	if dm then dm:__SetDirty("caption_text") end
 	model.caption_color = endgame_fontcolor and
 		string.format("rgba(%d,%d,%d,255)", floor(endgame_fontcolor[1]*255), floor(endgame_fontcolor[2]*255), floor(endgame_fontcolor[3]*255))
 		or 'rgba(255,255,255,255)'
+	MarkDirty("caption_text", "caption_color")
 
 	if WG.awardList then
 		SetAwardList(WG.awardList)
@@ -501,6 +533,8 @@ function widget:Update(dt)
 end
 
 function widget:Shutdown()
+	widgetHandler:DeregisterGlobal("SetAwardList")
+	WG.AddPlayerStatsToPanel = nil
 	if document then
 		document:Close()
 		document = nil

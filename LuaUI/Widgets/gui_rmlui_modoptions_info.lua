@@ -123,9 +123,12 @@ function widget:Initialize()
 	end
 
 	model.options = customizedModOptions
+	if dm then dm:__SetDirty("options") end
 	if optionsNotes then
 		model.notes = optionsNotes:gsub("\\n", "\n")
+		if dm then dm:__SetDirty("notes") end
 		model.has_notes = true
+		if dm then dm:__SetDirty("has_notes") end
 	end
 
 	if not RmlUi then

@@ -272,7 +272,12 @@ local timer = 0
 local function SetTip(str)
 	local str = str or GetRandomTip()
 	alreadyDisplayedTips[str] = true
-	model.tip_text = StripColorEscapes(str)
+	if dm then
+		dm.tip_text = StripColorEscapes(str)
+		if dm.__SetDirty then dm:__SetDirty("tip_text") end
+	else
+		model.tip_text = StripColorEscapes(str)
+	end
 	timer = 0	-- resets update timer if called by something other than Update()
 end
 

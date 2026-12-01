@@ -21,6 +21,13 @@ local DOC_PATH = "LuaUI/Widgets/rmlui/savegame.rml"
 
 local rmlContext, document, dm
 
+local function MarkDirty(...)
+	if not dm then return end
+	for i = 1, select('#', ...) do
+		dm:__SetDirty((select(i, ...)))
+	end
+end
+
 local SAVEGAME_BUTTON_HEIGHT = 128
 local SAVE_DIR = "Saves"
 local SAVE_DIR_LENGTH = string.len(SAVE_DIR) + 2
@@ -276,34 +283,49 @@ model = {
 	confirm_text = '',
 	close = function()
 		model.visible = false
+		if dm then dm:__SetDirty("visible") end
+		MarkDirty("visible")
+		if document then document:Hide() end
 	end,
 	click_save = function()
+		MarkDirty("confirm_text", "confirm_action", "confirm_filename", "confirm_visible", "visible", "saves")
 		local filename = model.filename
 		if filename and string.len(filename) ~= 0 then
 			filename = trim(filename)
 			filename = string.gsub(filename, " ", "_")
 			if filename and VFS.FileExists(SAVE_DIR .. "/" .. filename .. ".lua") then
 				model.confirm_text = WG.Translate("interface", "save_overwrite_confirm") or ("Save \"" .. filename .. "\" already exists. Overwrite?")
+				if dm then dm:__SetDirty("confirm_text") end
 				model.confirm_action = 'overwrite_save'
+				if dm then dm:__SetDirty("confirm_action") end
 				model.confirm_filename = filename
+				if dm then dm:__SetDirty("confirm_filename") end
 				model.confirm_visible = true
+				if dm then dm:__SetDirty("confirm_visible") end
 			else
 				SaveGame(filename, model.description)
 				model.visible = false
+				if dm then dm:__SetDirty("visible") end
 			end
 		end
 	end,
 	click_load = function()
+		MarkDirty("confirm_text", "confirm_action", "confirm_filename", "confirm_visible")
 		local filename = model.filename
 		if filename and string.len(filename) ~= 0 then
 			model.confirm_text = WG.Translate("interface", "load_confirm") or ("Loading will lose any unsaved progress.\nDo you wish to continue?")
+			if dm then dm:__SetDirty("confirm_text") end
 			model.confirm_action = 'load'
+			if dm then dm:__SetDirty("confirm_action") end
 			model.confirm_filename = filename
+			if dm then dm:__SetDirty("confirm_filename") end
 			model.confirm_visible = true
+			if dm then dm:__SetDirty("confirm_visible") end
 		end
 	end,
 	click_entry = function(filename)
 		if not filename then return end
+		MarkDirty("confirm_text", "confirm_action", "confirm_filename", "confirm_visible", "visible")
 		if model.save_mode then
 			local description
 			for i = 1, #model.saves do
@@ -314,32 +336,48 @@ model = {
 			end
 			if filename and VFS.FileExists(SAVE_DIR .. "/" .. filename .. ".lua") then
 				model.confirm_text = WG.Translate("interface", "save_overwrite_confirm") or ("Save \"" .. filename .. "\" already exists. Overwrite?")
+				if dm then dm:__SetDirty("confirm_text") end
 				model.confirm_action = 'overwrite_save'
+				if dm then dm:__SetDirty("confirm_action") end
 				model.confirm_filename = filename
+				if dm then dm:__SetDirty("confirm_filename") end
 				model.confirm_description = description
+				if dm then dm:__SetDirty("confirm_description") end
 				model.confirm_visible = true
+				if dm then dm:__SetDirty("confirm_visible") end
 			else
 				SaveGame(filename, description)
 				model.visible = false
+				if dm then dm:__SetDirty("visible") end
 			end
 		else
 			model.confirm_text = WG.Translate("interface", "load_confirm") or ("Loading will lose any unsaved progress.\nDo you wish to continue?")
+			if dm then dm:__SetDirty("confirm_text") end
 			model.confirm_action = 'load'
+			if dm then dm:__SetDirty("confirm_action") end
 			model.confirm_filename = filename
+			if dm then dm:__SetDirty("confirm_filename") end
 			model.confirm_visible = true
+			if dm then dm:__SetDirty("confirm_visible") end
 		end
 	end,
 	click_delete = function(filename)
 		if not filename then return end
 		model.confirm_text = "Are you sure you want to delete this save?"
+		if dm then dm:__SetDirty("confirm_text") end
 		model.confirm_action = 'delete'
+		if dm then dm:__SetDirty("confirm_action") end
 		model.confirm_filename = filename
+		if dm then dm:__SetDirty("confirm_filename") end
 		model.confirm_visible = true
+		if dm then dm:__SetDirty("confirm_visible") end
 	end,
 	confirm_yes = function()
 		local action = model.confirm_action
 		local filename = model.confirm_filename
 		model.confirm_visible = false
+		if dm then dm:__SetDirty("confirm_visible") end
+		MarkDirty("confirm_visible")
 		if action == 'overwrite_save' then
 			DeleteSave(filename)
 			SaveGame(filename, model.confirm_description, true)
@@ -364,6 +402,8 @@ model = {
 	end,
 	confirm_no = function()
 		model.confirm_visible = false
+		if dm then dm:__SetDirty("confirm_visible") end
+		MarkDirty("confirm_visible")
 	end,
 }
 
@@ -382,13 +422,23 @@ local function FillSavesList()
 end
 
 local function CreateWindow(saveMode)
+	if document then
+		document:Show()
+	end
 	model.visible = false
+	if dm then dm:__SetDirty("visible") end
 	model.save_mode = saveMode
+	if dm then dm:__SetDirty("save_mode") end
 	model.load_mode = not saveMode
+	if dm then dm:__SetDirty("load_mode") end
 	model.title = saveMode and "Save Game" or "Load Game"
+	if dm then dm:__SetDirty("title") end
 	model.filename = ''
+	if dm then dm:__SetDirty("filename") end
 	model.description = ''
+	if dm then dm:__SetDirty("description") end
 	model.confirm_visible = false
+	if dm then dm:__SetDirty("confirm_visible") end
 
 	if WG.crude and WG.crude.AllowPauseOnMenuChange and WG.crude.AllowPauseOnMenuChange(true) then
 		Spring.SendCommands("pause 1")
@@ -396,6 +446,7 @@ local function CreateWindow(saveMode)
 
 	FillSavesList()
 	model.visible = true
+	if dm then dm:__SetDirty("visible") end
 end
 
 --------------------------------------------------------------------------------

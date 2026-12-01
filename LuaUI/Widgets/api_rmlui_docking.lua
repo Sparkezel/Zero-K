@@ -283,11 +283,33 @@ end
 -- registration
 --------------------------------------------------------------------------------
 
+local function RestoreWindowLayout(name, def)
+	if not def.persist then
+		return false
+	end
+	local x = Spring.GetConfigInt(ConfigKey(name, 'x'), nil)
+	local y = Spring.GetConfigInt(ConfigKey(name, 'y'), nil)
+	local w = Spring.GetConfigInt(ConfigKey(name, 'w'), nil)
+	local h = Spring.GetConfigInt(ConfigKey(name, 'h'), nil)
+	if not (x and y and w and h) then
+		return false
+	end
+	if def.fixedRatio then
+		local limit = (w > h) and w or h
+		w = limit
+		h = limit
+	end
+	def.SetPosition(x, y)
+	def.SetSize(w, h)
+	return true
+end
+
 local function Register(name, def)
 	if not name or not def or not def.SetPosition or not def.GetSize or not def.GetPosition then
 		Spring.Echo("<RmlUi Docking> rejected anonymous or incomplete registration", tostring(name))
 		return false
 	end
+	RestoreWindowLayout(name, def)
 	windows[name] = def
 	minimized[name] = nil
 	return true

@@ -169,7 +169,6 @@ local function GetTipDimensions(unitID, str, height)
 	local ux, uy, uz = Spring.GetUnitPosition(unitID)
 	uy = uy + height
 	local x, y, z = Spring.WorldToScreenCoords(ux, uy, uz)
-	y = select(2, Spring.GetViewGeometry()) - y
 
 	return textWidth, textHeight, x, y
 end
@@ -321,7 +320,9 @@ function widget:Update(dt)
 
 	-- reposition/hide active tips
 	for unitID, tipData in pairs(activeTips) do
-		if Spring.IsUnitInView(unitID) then
+		if tipData.expire < gameframe then
+			DisposeTip(unitID)
+		elseif Spring.IsUnitInView(unitID) then
 			local textWidth, textHeight, x, y = GetTipDimensions(unitID, tipData.str, tipData.height)
 			if options.cartoonBubbles.value then
 				tipData.x = x - (textWidth + 8)/2

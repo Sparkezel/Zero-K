@@ -167,6 +167,7 @@ options_path = 'Settings/Audio'
 local function UpdateMusicText(track)
 	currentTrackName = track or currentTrackName
 	model.track_name = currentTrackName
+	if dm then dm:__SetDirty("track_name") end
 end
 
 local function FormatSeconds(seconds)
@@ -176,10 +177,12 @@ end
 
 local function UpdateMusicProgress(seconds, trackLength)
 	model.progress_text = FormatSeconds(seconds) .. " / " .. FormatSeconds(trackLength)
+	if dm then dm:__SetDirty("progress_text") end
 end
 
 local function SetPanelVisible(value)
 	model.panel_visible = value and true or false
+	if dm then dm:__SetDirty("panel_visible") end
 end
 
 options = {
@@ -215,6 +218,7 @@ options = {
 		path = panel_path,
 		OnChange = function(self)
 			model.progress_visible = self.value
+			if dm then dm:__SetDirty("progress_visible") end
 		end,
 	},
 	albumSelection_2 = {
@@ -600,7 +604,7 @@ function widget:Initialize()
 		widgetHandler:RemoveWidget(self)
 		return
 	end
-	document:Hide()
+	document:Show()
 
 	SetPanelVisible(options.show_music.value)
 end

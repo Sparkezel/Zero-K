@@ -272,6 +272,7 @@ local function ShowRewards(newButtonID, newRewardID)
 	end
 	dm:__SetDirty("options")
 	model.options_visible = true
+	if dm then dm:__SetDirty("options_visible") end
 end
 
 --------------------------------------------------------------------------------
@@ -319,10 +320,13 @@ local function NewRewardListButton(reward, buttonID, rewardID)
 	function externalFuncs.ShowReward()
 		if not rewardID then
 			model.options_visible = false
+			if dm then dm:__SetDirty("options_visible") end
 			model.galaxy_visible = true
+			if dm then dm:__SetDirty("galaxy_visible") end
 			return
 		end
 		model.galaxy_visible = false
+		if dm then dm:__SetDirty("galaxy_visible") end
 		ShowRewards(buttonID, rewardID)
 	end
 

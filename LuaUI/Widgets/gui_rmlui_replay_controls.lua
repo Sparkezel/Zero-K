@@ -57,6 +57,7 @@ model = {
 	click_speed = function(i)
 		snapButton(i)
 		model.target_fill = '0%'
+		if dm then dm:__SetDirty("target_fill") end
 		setReplaySpeed (speeds[i], i)
 	end,
 	click_playpause = function()
@@ -100,6 +101,7 @@ function pause(supressCommand)
 	end
 	isPaused = true
 	model.play_label = "play"
+	if dm then dm:__SetDirty("play_label") end
 end
 
 function unpause(supressCommand)
@@ -109,6 +111,7 @@ function unpause(supressCommand)
 	end
 	isPaused = false
 	model.play_label = "pause"
+	if dm then dm:__SetDirty("play_label") end
 end
 
 function setReplaySpeed (speed, i)
@@ -134,11 +137,17 @@ local function SetupUI()
 	local frame = Spring.GetGameFrame()
 
 	model.play_label = isPaused and "play" or "pause"
+	if dm then dm:__SetDirty("play_label") end
 	model.playpause_tooltip = WG.Translate("interface", "replay_controls_playback_tooltip")
+	if dm then dm:__SetDirty("playpause_tooltip") end
 	model.skip_label = WG.Translate("interface", "replay_controls_skip_pregame")
+	if dm then dm:__SetDirty("skip_label") end
 	model.skip_tooltip = WG.Translate("interface", "replay_controls_skip_pregame_tooltip")
+	if dm then dm:__SetDirty("skip_tooltip") end
 	model.skip_visible = (frame == 0)
+	if dm then dm:__SetDirty("skip_visible") end
 	model.speed_fill = showProgress and (math.floor(frame/replayLen*100) .. "%") or '0%'
+	if dm then dm:__SetDirty("speed_fill") end
 
 	RebuildSpeedButtons()
 end
@@ -174,20 +183,24 @@ function widget:GameFrame (f)
 			pause ()
 			snapButton(2)
 			model.target_fill = '0%'
+			if dm then dm:__SetDirty("target_fill") end
 			setReplaySpeed (speeds[2], 2)
 			fastForwardTo = -1
 		elseif f > fastForwardTo then
 			model.target_fill = '0%'
+			if dm then dm:__SetDirty("target_fill") end
 			fastForwardTo = -1
 		end
 	end
 	if (f == 1) then
 		model.skip_visible = false
+		if dm then dm:__SetDirty("skip_visible") end
 		skipped = false
 		lastSkippedTime = nil
 		widgetHandler:RemoveWidgetCallIn("AddConsoleMessage")
 	elseif showProgress and (f%2 == 0) and replayLen then
 		model.speed_fill = math.floor(f/replayLen*100) .. "%"
+		if dm then dm:__SetDirty("speed_fill") end
 	end
 end
 

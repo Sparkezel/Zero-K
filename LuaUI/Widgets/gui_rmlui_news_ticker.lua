@@ -98,6 +98,7 @@ options = {
 		value = 0.8, min = 0, max = 1, step = 0.01,
 		OnChange = function(self)
 			model.bg_color = "rgba(255,255,255," .. math.floor((self.value or 0.7)*255) .. ")"
+			if dm then dm:__SetDirty("bg_color") end
 		end,
 	},
 	minCostMult = {
@@ -358,7 +359,7 @@ end
 
 function widget:PlayerRemoved(playerID, reason)
 	local playerName,active,isSpec = Spring.GetPlayerInfo(playerID, false)
-	if spec then return end
+	if isSpec then return end
 	if reason == 0 then
 		AddEvent(playerName .. ' timed out', nil, colorOrange)
 	elseif reason == 1 then

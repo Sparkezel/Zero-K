@@ -65,6 +65,16 @@ def extract_table_keys(src, table_start):
     return keys, i
 
 
+def _model_scope(widget_models, model_name):
+    entry = widget_models.get(model_name)
+    if entry is None:
+        return set(), set()
+    if isinstance(entry, tuple):
+        keys, funcs = entry
+        return keys, funcs
+    return entry, set()
+
+
 def model_keys_from_lua(src):
     keys = set()
     m = re.search(r'OpenDataModel\([^,]+,\s*\{', src)
@@ -101,7 +111,9 @@ def walk_dom(node, model_stack, loop_vars, widget_models, doc_path, issues):
                 # collection may be a path into a loop variable (nested loops):
                 # validate its root against model keys and in-scope loop vars
                 source_root = m2.group(1).split('.')[0]
-                allowed = set(widget_models.get(model_stack[-1], set())) | child_loop_vars
+                entry = widget_models.get(model_stack[-1])
+                scope_keys = entry[0] if isinstance(entry, tuple) else (entry or set())
+                allowed = set(scope_keys) | child_loop_vars
                 if source_root not in allowed:
                     issues.append(f'{doc_path}: data-for source "{m2.group(1)}" not in model "{model_stack[-1]}"')
 
@@ -116,6 +128,15 @@ def walk_dom(node, model_stack, loop_vars, widget_models, doc_path, issues):
         for attr in attr_list:
             name, value = attr.name, attr.value
 
+            if name in ('data-click', 'data-mousedown', 'data-mousemove', 'data-mouseup', 'data-mousewheel'):
+                if not model_stack:
+                    issues.append(f'{doc_path}: event binding "{name}" outside any data-model scope')
+                else:
+                    scope, funcs = _model_scope(widget_models, model_stack[-1])
+                    fn = re.match(r'\s*([A-Za-z_][A-Za-z0-9_]*)', value)
+                    if fn and fn.group(1) not in funcs and fn.group(1) not in scope:
+                        issues.append(f'{doc_path}: event binding "{name}"="{value}" function "{fn.group(1)}" not in model "{model_stack[-1]}"')
+
             bound_keys = []
             if name.startswith('data-style-') or name in ('data-visible',) or name.startswith('data-attr-'):
                 bound_keys.append(value.strip())
@@ -123,11 +144,14 @@ def walk_dom(node, model_stack, loop_vars, widget_models, doc_path, issues):
                 bound_keys.append(value.strip())
 
             for k in bound_keys:
-                root = k.split('.')[0].strip()
+                # values may be predicate expressions (e.g. "flag == false"):
+                # validate the first referenced identifier
+                ident = re.search(r'[A-Za-z_][A-Za-z0-9_]*', k)
+                root = (ident.group(0) if ident else k).split('.')[0].strip()
                 if not model_stack:
                     issues.append(f'{doc_path}: binding "{name}" outside any data-model scope')
                     continue
-                scope = widget_models.get(model_stack[-1], set())
+                scope, funcs = _model_scope(widget_models, model_stack[-1])
                 if root not in scope and root not in child_loop_vars:
                     issues.append(f'{doc_path}: binding "{name}"="{k}" key "{root}" not in model "{model_stack[-1]}"')
 
@@ -136,7 +160,8 @@ def walk_dom(node, model_stack, loop_vars, widget_models, doc_path, issues):
                 if not model_stack:
                     issues.append(f'{doc_path}: attribute {name} uses {{{{{var}}}}} outside any data-model scope')
                     continue
-                scope = widget_models.get(model_stack[-1], set())
+                entry = widget_models.get(model_stack[-1], set())
+                scope = entry[0] if isinstance(entry, tuple) else entry
                 if root not in scope and root not in child_loop_vars:
                     issues.append(f'{doc_path}: attribute {name} uses {{{{{var}}}}} key "{root}" not in model "{model_stack[-1]}"')
 
@@ -147,7 +172,8 @@ def walk_dom(node, model_stack, loop_vars, widget_models, doc_path, issues):
                     if not model_stack:
                         issues.append(f'{doc_path}: text {{{{{var}}}}} outside any data-model scope')
                         continue
-                    scope = widget_models.get(model_stack[-1], set())
+                    entry = widget_models.get(model_stack[-1], set())
+                    scope = entry[0] if isinstance(entry, tuple) else entry
                     if root not in scope and root not in child_loop_vars:
                         issues.append(f'{doc_path}: text {{{{{var}}}}} key "{root}" not in model "{model_stack[-1]}"')
 
@@ -169,9 +195,13 @@ def static_checks():
     for path in widget_files:
         rel = os.path.relpath(path, REPO)
         src = open(path, encoding='utf-8', errors='replace').read()
-        m = re.search(r'name\s*=\s*"([^"]+)"', src)
+        gi = re.search(r'function widget:GetInfo\s*\(\s*\)\s*(.*?)\nend', src, re.S)
+        if not gi:
+            fail(f'{rel}: missing widget:GetInfo()')
+            continue
+        m = re.search(r'name\s*=\s*"([^"]+)"', gi.group(1))
         if not m:
-            fail(f'{rel}: no widget name')
+            fail(f'{rel}: no widget name literal in GetInfo')
             continue
         name = m.group(1)
         if name in widget_names:
@@ -185,6 +215,12 @@ def static_checks():
             fail(f'{rel}: missing Shutdown callin')
 
         keys = model_keys_from_lua(src)
+        model_functions = set()
+        for fn_m in re.finditer(r'function\s+model\.([A-Za-z_][A-Za-z0-9_]*)\s*\(', src):
+            model_functions.add(fn_m.group(1))
+        for tbl_m in re.finditer(r'(\w+)\.(\w+)\s*=\s*function\s*\(', src):
+            if tbl_m.group(1) == 'model':
+                model_functions.add(tbl_m.group(2))
         model_refs = []
         for d in re.findall(r'OpenDataModel\(\s*"([^"]+)"', src):
             model_refs.append(d)
@@ -196,7 +232,7 @@ def static_checks():
         for model_name in model_refs:
             if model_name in widget_models:
                 fail(f'{rel}: duplicate data model "{model_name}"')
-            widget_models[model_name] = keys
+            widget_models[model_name] = (keys, model_functions)
 
     for path in doc_files:
         rel = os.path.relpath(path, REPO)
@@ -229,6 +265,30 @@ def static_checks():
         fail(f'{THEME}: missing (foundation file)')
 
     return len(widget_files), len(doc_files)
+
+
+def reactivity_checks(widget_files):
+    """Dirty-contract: RmlUi data models are dirty-driven, so every field a
+    widget mutates through its plain Lua model table must be re-marked via
+    __SetDirty/MarkDirty, or the binding never re-evaluates (frozen UI).
+    Also: a document that is Hide()n must have a reachable Show() path."""
+    for path in widget_files:
+        rel = os.path.relpath(path, REPO)
+        src = open(path, encoding='utf-8', errors='replace').read()
+        if 'OpenDataModel' not in src:
+            continue
+        written = set()
+        for m in re.finditer(r'\bmodel\.(\w+)\s*=\s*([^\n]+)', src):
+            if m.group(2).lstrip().startswith('function'):
+                continue
+            written.add(m.group(1))
+        marked = set(re.findall(r'__SetDirty\(\s*[\'"](\w+)[\'"]', src))
+        for m in re.finditer(r'MarkDirty\(([^)]*)\)', src):
+            marked.update(re.findall(r'[\'"](\w+)[\'"]', m.group(1)))
+        for field in sorted(written - marked):
+            fail(f'{rel}: model field "{field}" written without a matching __SetDirty/MarkDirty')
+        if ':Hide()' in src and ':Show()' not in src:
+            fail(f'{rel}: document hidden with no reachable Show() path')
 
 
 # ---------------------------------------------------------------------------
@@ -366,10 +426,31 @@ local function make_env(cfg)
         end,
         IsUnitSelected = function(unitID) return cfg.unit_selected or false end,
         WorldToScreenCoords = function(x, y, z) return 500, 500, 0 end,
+        GetAllyTeamList = function() return cfg.allyteams or {0} end,
+        GetCameraState = function() return { mode = 0, px = 100, py = 50, pz = 100 } end,
+        GetCameraPosition = function() return 100, 500, 100 end,
+        SetCameraState = function() end,
+        SetMouseCursor = function() end,
+        SetDrawSelectionInfo = function() end,
+        AssignMouseCursor = function() end,
+        GetGroundHeight = function() return 0 end,
+        GetUnitsInCylinder = function() return {} end,
+        GetUnitVelocity = function() return 0, 0, 0 end,
+        GetUnitNoDraw = function() return false end,
         GetUnitHeight = function(unitID) return cfg.unit_height or 30 end,
         GetUnitIsDead = function(unitID) return cfg.unit_dead or false end,
         GetUnitIsStunned = function(unitID) return cfg.unit_stunned or false, false, false end,
         GetUnitResources = function(unitID) return 0, 0, 0, 0 end,
+        GetSelectedUnitsSorted = function()
+            local sorted = {}
+            for defID, units in pairs(cfg.selected_sorted or {}) do
+                sorted[defID] = units
+            end
+            return sorted
+        end,
+        SelectUnitArray = function(units) state.selected_array = units end,
+        GetUnitCurrentBuildPower = function(unitID) return cfg.build_power or 0 end,
+        GetUnitShieldState = function(unitID) return false, cfg.shield_power or 0 end,
         GiveOrderToUnit = function(unitID, cmdID, params, options)
             state.orders = state.orders or {}
             state.orders[#state.orders + 1] = {unitID = unitID, cmdID = cmdID, params = params, options = options}
@@ -529,6 +610,14 @@ local function make_env(cfg)
 
     local widget_handler = {
         RemoveWidget = function(_, w) state.removed[#state.removed + 1] = w or true end,
+        EnableWidget = function(_, name)
+            state.widget_toggles = state.widget_toggles or {}
+            state.widget_toggles[name] = true
+        end,
+        DisableWidget = function(_, name)
+            state.widget_toggles = state.widget_toggles or {}
+            state.widget_toggles[name] = false
+        end,
         RegisterGlobal = function(_, name, fn) state.globals = state.globals or {}; state.globals[name] = fn end,
         DeregisterGlobal = function(_, name)
             if state.globals then state.globals[name] = nil end
@@ -580,9 +669,10 @@ local function make_env(cfg)
         RmlUi = rmlui,
         Script = { GetName = function() return "LuaUI" end, IsEngineMinVersion = function() return false end },
         LUAUI_DIRNAME = "LuaUI/",
-        Game = { gameSpeed = 30, modDesc = "", version = "mock", gameName = "Zero-K", gameVersion = "1.0", gameID = "mockid", mapName = "SmallDivide" },
+        Game = { gameSpeed = 30, modDesc = "", version = "mock", gameName = "Zero-K", gameVersion = "1.0", gameID = "mockid", mapName = "SmallDivide", mapSizeX = 8192, mapSizeZ = 8192, mapX = 8192, mapY = 8192 },
         CMD = { SET_FERRY = 31459, RETREAT_ZONE = 31460, ATTACK = 21, GUARD = 21,
-            OPT_ALT = 4, OPT_CTRL = 8, OPT_META = 16, OPT_SHIFT = 32, OPT_RIGHT = 64 },
+            OPT_ALT = 4, OPT_CTRL = 8, OPT_META = 16, OPT_SHIFT = 32, OPT_RIGHT = 64,
+            MOVE = 10, FIGHT = 16 },
         CMDTYPE = { ICON_MAP = 10 },
         LOG = { ERROR = 2, WARNING = 1, INFO = 0 },
         UnitDefNames = cfg.unitdefs or {},
@@ -950,6 +1040,16 @@ SCENARIO_CONFIG = {
         'dirlist': ['sounds/music/d700/peace/song1.ogg'],
         'gameframe': 0,
     },
+    'gui_rmlui_replaycam': {
+        'spectating': True,
+        'allyteams': [0, 1],
+        'teamlist': [0, 1],
+        'team_ally': {0: 0, 1: 1},
+        'rules': {
+            'allyteam_long_name_0': 'Team Alpha',
+            'allyteam_long_name_1': 'Team Bravo',
+        },
+    },
     'gui_rmlui_resource_bars': {
         'teamlist': [0],
         'rules': {
@@ -964,6 +1064,17 @@ SCENARIO_CONFIG = {
             'energy': {'curr': 3000, 'stor': 20000, 'pull': 25, 'inco': 40, 'expe': 20, 'shar': 0, 'sent': 0, 'reci': 2},
         },
     },
+    'gui_rmlui_selections': {
+        'selected_sorted': {
+            300: [101, 102, 103],
+            301: [201],
+        },
+        'UnitDefs': {
+            300: {'id': 300, 'name': 'armpw', 'humanName': 'Pyro', 'metalCost': 90, 'buildSpeed': 0, 'customParams': {}, 'health': 450},
+            301: {'id': 301, 'name': 'corak', 'humanName': 'Ak', 'metalCost': 40, 'buildSpeed': 0, 'customParams': {}, 'health': 120},
+        },
+        'unit_health': 90,
+    },
 }
 
 PRELOAD = {
@@ -971,6 +1082,95 @@ PRELOAD = {
 }
 
 SCENARIOS = {
+    'gui_rmlui_selections': """
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/selections.rml'].shown, 'doc not shown')
+        local m = __state.models['zk_selections']
+        assert(m.visible == false, 'window should start hidden')
+
+        widget:CommandsChanged()
+        assert(m.visible == true, 'window not visible after selection')
+        assert(#m.buttons == 2, 'expected 2 group buttons, got ' .. tostring(#m.buttons))
+        assert(m.buttons[1].count == 3, 'pyro count wrong: ' .. tostring(m.buttons[1].count))
+        assert(m.buttons[1].name == 'Pyro', 'button name wrong')
+        assert(m.buttons[2].count == 1, 'ak count wrong')
+        assert(m.stats_text ~= '', 'no stats text')
+
+        widget:Update(0.1)
+        assert(m.tooltip_visible == false, 'tooltip should hide for multi selection')
+
+        widget:Shutdown()
+        assert(__state.removed_models['zk_selections'], 'model not removed')
+        assert(__state.docs['LuaUI/Widgets/rmlui/selections.rml'].closed, 'doc not closed')
+    """,
+    'gui_rmlui_hud_presets': """
+        assert(WG.HudEnableWidget and WG.HudDisableWidget and WG.IsWidgetEnabled, 'WG.Hud* API not published')
+
+        widget:Update(0.1)
+        assert(options.interfacePreset.value == 'minimapRight', 'default preset not applied: ' .. tostring(options.interfacePreset.value))
+        local toggles = __state.widget_toggles or {}
+        assert(toggles['RmlUi Minimap'] == true, 'minimap not enabled')
+        assert(toggles['RmlUi Pro Console'] == true, 'console not enabled')
+        assert(toggles['RmlUi Resource Bars Classic'] == false, 'resbars not disabled')
+        assert(toggles['RmlUi Chat Console'] == false, 'chat2 not disabled')
+
+        widget:ViewResize(1920, 1080)
+        widget:Update(0.1)
+        widget:Shutdown()
+        assert(WG.HudEnableWidget == nil, 'WG.HudEnableWidget not cleaned up')
+    """,
+    'gui_rmlui_proconsole2': """
+        widget:Initialize()
+        local m = __state.models['zk_pro_console']
+        assert(m, 'model not registered')
+
+        -- chat message: name column + stripped text in chat and backlog
+        widget:AddConsoleMessage({ msgtype = 'player_to_allies', playername = 'Player0',
+            argument = 'hello team', text = '<Player0> Allies: hello', source = 'ally', priority = 0 })
+        assert(#m.chat_lines == 1 and #m.backchat_lines == 1, 'chat line not added to both streams')
+        local line = m.chat_lines[1]
+        assert(line.name == 'Player0', 'name column wrong: ' .. tostring(line.name))
+        assert(line.text == 'Allies: hello', 'player prefix not stripped: ' .. tostring(line.text))
+        assert(line.name_color and line.name_color:find('rgba', 1, true), 'name color missing')
+
+        -- dedupe keeps one line and prefixes the counter
+        widget:AddConsoleMessage({ msgtype = 'player_to_allies', playername = 'Player0',
+            argument = 'hello team', text = '<Player0> Allies: hello', source = 'ally', priority = 0 })
+        assert(#m.chat_lines == 1, 'dedupe added a line')
+        assert(m.chat_lines[1].dup == 2, 'dup not incremented')
+        assert(m.chat_lines[1].text == '2x Allies: hello', 'dedupe prefix missing: ' .. tostring(m.chat_lines[1].text))
+
+        -- log spam routes to the console stream, not chat; hidden by hideLog default
+        widget:AddConsoleMessage({ msgtype = 'other', argument = 'some spam', text = 'some spam', source = 'other', priority = 0 })
+        assert(#m.chat_lines == 1, 'spam wrongly went to chat')
+        assert(#m.console_lines == 0, 'spam should be hidden by hideLog')
+        options.hideLog.value = false
+        options.hideLog.OnChange()
+        assert(#m.console_lines == 1, 'spam missing from console stream after hideLog off')
+
+        -- engine info is chat-classified
+        widget:AddConsoleMessage({ msgtype = 'other', argument = 'Speed set to 10', text = 'Speed set to 10', source = 'other', priority = 0 })
+        assert(#m.chat_lines == 2, 'engine info missing from chat')
+
+        -- map label via MapDrawCmd, clickable to camera
+        widget:MapDrawCmd(0, 'point', 100, 50, 200, 'mex here')
+        local lab = m.chat_lines[#m.chat_lines]
+        assert(lab.ispoint, 'label missing ispoint flag')
+        m.lineClick(lab.id)
+        assert(__state.camera_target and __state.camera_target[1] == 100, 'label click did not move camera')
+
+        -- chat fades out, backlog persists
+        for i = 1, 25 do widget:Update(1) end
+        assert(#m.chat_lines == 0, 'chat lines did not fade out, got ' .. #m.chat_lines)
+        assert(#m.backchat_lines >= 3, 'backlog did not persist')
+
+        m.toggleBacklog()
+        assert(m.backlog_shown == true, 'backlog toggle failed')
+
+        widget:Shutdown()
+        assert(__state.removed_models['zk_pro_console'], 'model not removed')
+    """,
+
     'gui_rmlui_chat': """
         widget:Initialize()
         local m = __state.models['zk_chat_console']
@@ -1595,7 +1795,7 @@ SCENARIOS = {
     """,
     'gui_rmlui_field_factory': """
         widget:Initialize()
-        assert(not __state.docs['LuaUI/Widgets/rmlui/field_factory.rml'].shown, 'window should start hidden')
+        assert(not __state.models['zk_field_factory'].visible, 'window should start hidden')
 
         widget:CommandNotify(38693, {300}, {})
         local m = __state.models['zk_field_factory']
@@ -1646,6 +1846,16 @@ SCENARIOS = {
         widget:Shutdown()
         assert(__state.removed_models['zk_crude_playerlist'], 'model not removed')
         assert(__state.docs['LuaUI/Widgets/rmlui/crudeplayerlist.rml'].closed, 'doc not closed')
+    """,
+    'gui_rmlui_replaycam': """
+        widget:Initialize()
+        assert(__state.docs['LuaUI/Widgets/rmlui/replaycam.rml'].shown, 'commentary doc not shown')
+        local m = __state.models['zk_replaycam']
+        assert(m.commentary and m.commentary ~= '', 'no initial commentary')
+        widget:GameFrame(120)
+        widget:Shutdown()
+        assert(__state.removed_models['zk_replaycam'], 'model not removed')
+        assert(__state.docs['LuaUI/Widgets/rmlui/replaycam.rml'].closed, 'doc not closed')
     """,
     'gui_rmlui_spectator_panels': """
         widget:Initialize()
@@ -1975,8 +2185,10 @@ def main():
     n_widgets, n_docs = static_checks()
     print(f'static stage: {n_widgets} widgets, {n_docs} documents checked')
 
+    widget_files = sorted(glob.glob(os.path.join(REPO, WIDGET_GLOB)))
+    reactivity_checks(widget_files)
+
     if not args.skip_runtime:
-        widget_files = sorted(glob.glob(os.path.join(REPO, WIDGET_GLOB)))
         n = runtime_checks(widget_files)
         print(f'runtime stage: {n} widgets executed')
 

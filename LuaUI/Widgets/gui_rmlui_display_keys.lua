@@ -200,7 +200,7 @@ local function Enable()
 		document = rmlContext:LoadDocument("LuaUI/Widgets/rmlui/display_keys.rml", widget)
 		ok = document ~= nil
 		if ok then
-			document:Hide()
+			document:Show()
 		end
 	end
 	if ok then

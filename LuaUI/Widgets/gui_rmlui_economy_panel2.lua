@@ -255,6 +255,7 @@ model = {
 	toggle_extra = function()
 		options.showExtra.value = not options.showExtra.value
 		model.extra_visible = options.showExtra.value
+		if dm then dm:__SetDirty("extra_visible") end
 	end,
 }
 
@@ -451,6 +452,7 @@ end
 local function UpdateWindowOpacity()
 	if updateOpacity then
 		model.panel_bg = string.format("rgba(12, 16, 20, %i)", math.floor(updateOpacity * 255))
+		if dm then dm:__SetDirty("panel_bg") end
 		if dm then
 			dm.panel_bg = model.panel_bg
 		end

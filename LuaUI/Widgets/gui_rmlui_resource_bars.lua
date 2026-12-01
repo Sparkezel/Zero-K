@@ -103,6 +103,7 @@ options_path = 'Settings/HUD Panels/Resource Bars'
 
 local function option_workerUsageUpdate()
 	model.bp_visible = options.workerUsage.value
+	if dm then dm:__SetDirty("bp_visible") end
 end
 
 options_order = {'eexcessflashalways', 'energyFlash', 'workerUsage','opacity','onlyShowExpense','enableReserveBar','defaultEnergyReserve','defaultMetalReserve'}
@@ -179,12 +180,14 @@ local function updateReserveBars(metal, energy, value, overrideOption)
 			Spring.SendLuaRulesMsg("mreserve:"..value*(mStor - HIDDEN_STORAGE))
 			WG.metalStorageReserve = value*(mStor - HIDDEN_STORAGE)
 			model.m_reserve_fill = math.floor(value*100) .. "%"
+			if dm then dm:__SetDirty("m_reserve_fill") end
 		end
 		if energy then
 			local _, eStor = GetTeamResources(GetMyTeamID(), "energy")
 			Spring.SendLuaRulesMsg("ereserve:"..value*(eStor - HIDDEN_STORAGE))
 			WG.energyStorageReserve = value*(eStor - HIDDEN_STORAGE)
 			model.e_reserve_fill = math.floor(value*100) .. "%"
+			if dm then dm:__SetDirty("e_reserve_fill") end
 		end
 	end
 end
@@ -204,10 +207,12 @@ function widget:Update(s)
 	if blinkE_status then
 		if excessE then
 			model.e_overlay_color = col_transparent
+			if dm then dm:__SetDirty("e_overlay_color") end
 			model.e_fill_color = "rgba(" .. math.floor(255 - 127*blink_alpha) .. ",255,0," .. math.floor((0.65 + 0.35*blink_alpha)*255) .. ")"
 		else
 			-- flash red if stalling
 			model.e_overlay_color = "rgba(255,0,0," .. math.floor(blink_alpha*255) .. ")"
+			if dm then dm:__SetDirty("e_overlay_color") end
 		end
 	end
 
@@ -356,6 +361,7 @@ function widget:GameFrame(n)
 		blinkE_status = false
 		model.e_fill_color = col_energy
 		model.e_overlay_color = col_transparent
+		if dm then dm:__SetDirty("e_overlay_color") end
 	end
 
 
@@ -456,18 +462,24 @@ function widget:GameFrame(n)
 
 	if (mTotal >= 2) then
 		model.m_total_color = 'rgba(0,255,0,255)'
+		if dm then dm:__SetDirty("m_total_color") end
 	elseif (mTotal > 0.1) then
 		model.m_total_color = 'rgba(255,178,0,255)'
+		if dm then dm:__SetDirty("m_total_color") end
 	else
 		model.m_total_color = 'rgba(255,0,0,255)'
+		if dm then dm:__SetDirty("m_total_color") end
 	end
 	local abs_mTotal = abs(mTotal)
 	if (abs_mTotal < 0.1) then
 		model.m_total = "\1770"
+		if dm then dm:__SetDirty("m_total") end
 	elseif (abs_mTotal >= 10) and ((abs(mTotal%1) < 0.1) or (abs_mTotal > 99)) then
 		model.m_total = ("%+.0f"):format(mTotal)
+		if dm then dm:__SetDirty("m_total") end
 	else
 		model.m_total = ("%+.1f"):format(mTotal)
+		if dm then dm:__SetDirty("m_total") end
 	end
 
 	local eTotal
@@ -479,29 +491,41 @@ function widget:GameFrame(n)
 
 	if (eTotal >= 2) then
 		model.e_total_color = 'rgba(0,255,0,255)'
+		if dm then dm:__SetDirty("e_total_color") end
 	elseif (eTotal > 0.1) then
 		model.e_total_color = 'rgba(255,178,0,255)'
+		if dm then dm:__SetDirty("e_total_color") end
 	else
 		model.e_total_color = 'rgba(255,0,0,255)'
+		if dm then dm:__SetDirty("e_total_color") end
 	end
 	local abs_eTotal = abs(eTotal)
 	if (abs_eTotal < 0.1) then
 		model.e_total = "\1770"
+		if dm then dm:__SetDirty("e_total") end
 	elseif (abs_eTotal >= 10) and ((abs(eTotal%1) < 0.1) or (abs_eTotal > 99)) then
 		model.e_total = ("%+.0f"):format(eTotal)
+		if dm then dm:__SetDirty("e_total") end
 	else
 		model.e_total = ("%+.1f"):format(eTotal)
+		if dm then dm:__SetDirty("e_total") end
 	end
 
 	if options.onlyShowExpense.value then
 		model.m_expense = ("%.1f"):format(mExpe)
+		if dm then dm:__SetDirty("m_expense") end
 		model.e_expense = ("%.1f"):format(eExpe)
+		if dm then dm:__SetDirty("e_expense") end
 	else
 		model.m_expense = ("%.1f"):format(mPull)
+		if dm then dm:__SetDirty("m_expense") end
 		model.e_expense = ("%.1f"):format(ePull)
+		if dm then dm:__SetDirty("e_expense") end
 	end
 	model.m_income = ("%.1f"):format(mInco + mReci)
+	if dm then dm:__SetDirty("m_income") end
 	model.e_income = ("%.1f"):format(eInco)
+	if dm then dm:__SetDirty("e_income") end
 
 	if options.workerUsage.value then
 		local bp_aval = 0
@@ -525,6 +549,20 @@ function widget:GameFrame(n)
 			model.bp_fill = math.floor(buildpercent) .. "%"
 			model.bp_caption = ("%.1f%%"):format(buildpercent)
 		end
+	end
+
+	-- RmlUi data models are dirty-driven: re-evaluate every binding written this tick
+	if dm then
+		dm:__SetDirty("m_fill")
+		dm:__SetDirty("m_fill_color")
+		dm:__SetDirty("m_stored_text")
+		dm:__SetDirty("m_tooltip")
+		dm:__SetDirty("e_fill")
+		dm:__SetDirty("e_fill_color")
+		dm:__SetDirty("e_stored_text")
+		dm:__SetDirty("e_tooltip")
+		dm:__SetDirty("bp_fill")
+		dm:__SetDirty("bp_caption")
 	end
 end
 
@@ -565,6 +603,7 @@ function widget:Initialize()
 	document:Show()
 
 	model.bp_visible = options.workerUsage.value
+	if dm then dm:__SetDirty("bp_visible") end
 
 	Spring.SendCommands("resbar 0")
 end
